@@ -25,6 +25,12 @@
   // date est facultatif (écrit au dos). Sans photo active, des cartes d'exemple sont posées.
   const EXEMPLES = ['La salle, un soir', 'Le comptoir', 'Les lanternes', 'Le chef', 'La mer, derrière',
     'Les tonneaux', 'Une table', 'Fin de service', 'La terrasse', 'Les copains'].map((legende, i) => ({ id: 'ex' + i, legende, date: 'Photo à venir' }));
+  // Les antiquités posées sur la table avec les cartes : plus grandes, on les déplace pareil,
+  // et retournées on voit le dos du cadre (papier kraft, étiquette). ratio = largeur / hauteur de l'image.
+  const ANTIQUITES = [
+    { objet: 'img/affiche-canyon.webp', ratio: 491 / 640, legende: 'The Man of the Canyon', date: 'Affiche de cinéma · trouvée au grenier' },
+    { objet: 'img/portrait-couple.webp', ratio: 510 / 640, legende: 'Portrait de famille', date: 'Far West · tirage d’époque (ou presque)' },
+  ];
   const T_APPROCHE = 1150;   // ms : la caméra vient devant la porte
   const T_ATTENTE = 1050;    // ms : les battants s'ouvrent (après l'approche)
   const T_PASSAGE = 1300;    // ms : on traverse
@@ -64,7 +70,7 @@
   function poserCartes() {
     const source = window.GALERIE_PHOTOS || (window.CONTENU && window.CONTENU.galerie);
     const actives = Array.isArray(source) ? source.filter(p => p && p.actif && p.image) : [];
-    const liste = actives.length ? actives : EXEMPLES;
+    const liste = (actives.length ? actives : EXEMPLES).concat(ANTIQUITES);
     const sig = JSON.stringify(liste);
     if (sig === signature) return;            // mêmes photos : on garde les cartes où le visiteur les a laissées
     signature = sig;
@@ -72,7 +78,14 @@
     const cw = Math.round(Math.min(300, Math.max(140, vw * (vw < 600 ? .42 : .2))));
     // grille lâche + hasard : les cartes couvrent l'écran sans s'empiler toutes au même endroit
     const cols = Math.max(2, Math.round(Math.sqrt(n * vw / vh))), rows = Math.ceil(n / cols);
-    table.innerHTML = liste.map((p, i) => `
+    table.innerHTML = liste.map((p, i) => p.objet ? `
+      <div class="carte objet-salle" data-i="${i}" style="aspect-ratio:${p.ratio}">
+        <div class="carte-face"><img src="${esc(p.objet)}" alt="${esc(p.legende)}" draggable="false"></div>
+        <div class="carte-dos">
+          <span class="etiquette"><b>${esc(p.legende)}</b>${esc(p.date)}</span>
+          <span class="fil"></span>
+        </div>
+      </div>` : `
       <div class="carte${p.image ? '' : ' vide'}" data-i="${i}">
         <div class="carte-face">${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.legende)}" draggable="false">` : `<span>PHOTO ${String(i + 1).padStart(2, '0')}</span>`}</div>
         <div class="carte-dos">
@@ -83,14 +96,21 @@
         </div>
       </div>`).join('');
     cartes = [...table.children].map((el, i) => {
-      el.style.width = cw + 'px';
+      const p = liste[i];
+      const w = p.objet ? Math.round(Math.min(cw * 1.35, vh * .42 * p.ratio)) : cw;
+      el.style.width = w + 'px';
       const c = i % cols, r = Math.floor(i / cols);
-      const h = cw * .68;
-      const x = (c + .5) / cols * vw - cw / 2 + (Math.random() - .5) * vw / cols * .7;
+      const h = p.objet ? w / p.ratio : cw * .68;
+      const x = (c + .5) / cols * vw - w / 2 + (Math.random() - .5) * vw / cols * .7;
       const y = (r + .5) / rows * vh - h / 2 + (Math.random() - .5) * vh / rows * .6;
-      return { el, x: Math.max(8, Math.min(vw - cw - 8, x)), y: Math.max(8, Math.min(vh - h - 8, y)), r: (Math.random() - .5) * 24, vx: 0, vy: 0, vr: 0, flip: false, z: i + 1 };
+      if (p.objet) {   // les antiquités au premier plan, vers le milieu de la table (pas coupées au bord)
+        const k = i - (n - ANTIQUITES.length);
+        const ax = vw * (k % 2 ? .6 : .2) + (Math.random() - .5) * vw * .08, ay = vh * (.22 + .1 * k) ;
+        return { el, x: Math.max(8, Math.min(vw - w - 8, ax)), y: Math.max(8, Math.min(vh - h - 8, ay)), r: (Math.random() - .5) * 12, vx: 0, vy: 0, vr: 0, flip: false, z: n + 1 + k };
+      }
+      return { el, x: Math.max(8, Math.min(vw - w - 8, x)), y: Math.max(8, Math.min(vh - h - 8, y)), r: (Math.random() - .5) * (p.objet ? 12 : 24), vx: 0, vy: 0, vr: 0, flip: false, z: i + 1 };
     });
-    zTop = n + 1;
+    zTop = n + ANTIQUITES.length + 1;
     cartes.forEach(dessiner);
   }
   function dessiner(c) {

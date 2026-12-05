@@ -74,21 +74,37 @@
       <!-- La porte ancienne : un clic l'ouvre et on entre dans la salle (porte.js).
            Vrai asset : ajouter data-img="img/porte.webp" (photo de face, détourée). -->
       <article class="it porte" data-id="porte" data-x="1700" data-y="480" data-r="0" data-s="1">
+        <!-- Le trophée accroché au-dessus de la porte, façon saloon (toucher : il se balance sur son clou) -->
+        <img class="porte-trophee" data-jeu="balance" src="img/crane.webp" alt="Crâne de taureau sur son écusson en bois" draggable="false">
         <button class="porte-cadre" type="button" aria-label="Pousser la porte et entrer dans la galerie">
           <span class="porte-baie"><span class="porte-fond"></span><span class="porte-battant g"></span><span class="porte-battant d"></span></span>
         </button>
         <p class="porte-cartel">Pousser la porte</p>
       </article>
 
+      <!-- ===== OBJETS EN COULEUR (objets.js : un toucher les fait réagir) ===== -->
+      <figure class="it objet bieres" data-id="bieres" data-x="2080" data-y="540" data-r="0" data-s="1" data-jeu="trinquer">
+        <img class="b1" src="img/biere-blanche.webp" alt="Bouteille The Gallery, étiquette crème White Ales" draggable="false">
+        <img class="b2" src="img/biere-noire.webp" alt="Bouteille The Gallery, étiquette noire" draggable="false">
+        <span class="bulle">Tchin !</span>
+        <figcaption class="cartel">The Gallery · bien fraîches<br><em>toucher pour trinquer</em></figcaption>
+      </figure>
+      <figure class="it objet burger" data-id="burger" data-x="2250" data-y="1700" data-r="-4" data-s="1" data-jeu="rebond">
+        <img src="img/burger.webp" alt="Burger à l'œuf, salade et chou rouge" draggable="false">
+        <span class="bulle">Miam.</span>
+        <figcaption class="cartel">Le burger de la maison</figcaption>
+      </figure>
+      <figure class="it objet voilier" data-id="voilier" data-x="330" data-y="720" data-r="0" data-s="1" data-jeu="roulis">
+        <img src="img/voilier.webp" alt="Maquette de voilier en bois" draggable="false">
+        <figcaption class="cartel">Échoué à marée basse</figcaption>
+      </figure>
+
       <!-- ===== PHOTOS / OBJETS ===== -->
-      <figure class="it obj" data-x="2292" data-y="1754" data-r="12" data-s="1" style="--w:220px"><div class="ph">PHOTO 01<br>assiette</div></figure>
       <figure class="it obj" data-x="1242" data-y="290" data-r="-8" data-s="1" style="--w:220px"><div class="ph">PHOTO 02<br>salle</div></figure>
       <figure class="it obj" data-x="1855" data-y="1339" data-r="-5" data-s="1" style="--w:220px"><div class="ph">PHOTO 03<br>verre</div></figure>
       <figure class="it obj" data-x="258" data-y="121" data-r="-12" data-s="1" style="--w:250px"><div class="ph round">PHOTO 04<br>poisson</div></figure>
       <figure class="it obj" data-x="2456" data-y="61" data-r="12" data-s="1" style="--w:180px"><div class="ph">PHOTO 05<br>plage</div></figure>
       <figure class="it obj" data-x="800" data-y="1063" data-r="-3" data-s="1" style="--w:250px"><div class="ph">PHOTO 06<br>dessert</div></figure>
-      <figure class="it obj" data-x="2100" data-y="591" data-r="-12" data-s="1" style="--w:180px"><div class="ph round">PHOTO 07<br>terrasse</div></figure>
-      <figure class="it obj" data-x="1640" data-y="220" data-r="3" data-s="1" style="--w:160px"><div class="ph">PHOTO 08<br>bouteille</div></figure>
       <figure class="it obj" data-x="2" data-y="437" data-r="-3" data-s="1" style="--w:160px"><div class="ph">PHOTO 09<br>coquillage</div></figure>
       <figure class="it obj" data-x="551" data-y="504" data-r="-8" data-s="1" style="--w:160px"><div class="ph round">PHOTO 10<br>chef</div></figure>
       <figure class="it obj" data-x="1105" data-y="1770" data-r="3" data-s="1" style="--w:160px"><div class="ph">PHOTO 11<br>huîtres</div></figure>
@@ -97,7 +113,6 @@
       <figure class="it obj" data-x="555" data-y="1774" data-r="8" data-s="1" style="--w:250px"><div class="ph round">PHOTO 14<br>couverts</div></figure>
       <figure class="it obj" data-x="2500" data-y="510" data-r="-3" data-s="1" style="--w:180px"><div class="ph round">PHOTO 15<br>pain</div></figure>
       <figure class="it obj" data-x="869" data-y="1878" data-r="-3" data-s="1" style="--w:200px"><div class="ph">PHOTO 16<br>vin</div></figure>
-      <figure class="it obj" data-x="377" data-y="741" data-r="-5" data-s="1" style="--w:180px"><div class="ph">PHOTO 17<br>bouée</div></figure>
       <figure class="it obj" data-x="1944" data-y="1864" data-r="5" data-s="1" style="--w:160px"><div class="ph">PHOTO 18<br>crevettes</div></figure>
       <figure class="it obj" data-x="182" data-y="1843" data-r="-5" data-s="1" style="--w:280px"><div class="ph">PHOTO 19<br>glace</div></figure>
       <figure class="it obj" data-x="1708" data-y="1933" data-r="-12" data-s="1" style="--w:160px"><div class="ph">PHOTO 20<br>phare</div></figure>
@@ -111,6 +126,7 @@
   <script src="crustaces.js"></script>
   <script src="nuit.js"></script>
   <script src="porte.js"></script>
+  <script src="objets.js"></script>
   <!-- La carte d'exemple (carte.js), puis le contenu publié par le back-office (/contenu, servi par le serveur) qui la remplace -->
   <script src="carte.js"></script>
   <script src="/contenu"></script>
