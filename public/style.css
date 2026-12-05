@@ -264,6 +264,11 @@ body.night .planche { filter: brightness(.86) drop-shadow(calc(var(--shx) * 20px
 @keyframes roulis { 0%,100% { rotate: -2.5deg; } 50% { rotate: 2.5deg; } }
 @keyframes vague { 0% { rotate: -2.5deg; } 20% { rotate: 11deg; } 45% { rotate: -9deg; } 70% { rotate: 4deg; } 100% { rotate: -2.5deg; } }
 
+/* Les cadres western, bien droits, qui se balancent sur leur clou quand on les touche */
+.cadre { width: var(--w); }
+.cadre img { width: 100%; transform-origin: 50% 0; }
+.cadre.joue img { animation: clou 1.8s ease-out; }
+
 /* Le trophée au-dessus de la porte, accroché à un clou */
 .porte-trophee {
   position: absolute; z-index: 3; left: 50%; top: -96px; width: 150px; margin-left: -75px;

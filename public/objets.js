@@ -6,7 +6,7 @@
      trinquer → les deux bouteilles se cognent, « Tchin ! »
      rebond   → le burger s'écrase et rebondit, « Miam. »
      roulis   → le voilier, qui se balance déjà tout seul, prend une vague
-     balance  → le crâne au-dessus de la porte se balance sur son clou
+     balance  → le crâne au-dessus de la porte et les cadres se balancent sur leur clou
    Ajouter un objet : <figure class="it objet" data-jeu="rebond"> avec une <img> détourée dedans.
    ========================================================= */
 (function () {
