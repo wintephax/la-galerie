@@ -267,7 +267,7 @@ body.night .planche { filter: brightness(.86) drop-shadow(calc(var(--shx) * 20px
 /* Le trophée au-dessus de la porte, accroché à un clou */
 .porte-trophee {
   position: absolute; z-index: 3; left: 50%; top: -96px; width: 150px; margin-left: -75px;
-  cursor: pointer; transform-origin: 50% 6%;
+  cursor: pointer; pointer-events: auto; transform-origin: 50% 6%;
 }
 .porte-trophee.joue { animation: clou 1.8s ease-out; }
 @keyframes clou { 0% { rotate: 0deg; } 12% { rotate: 9deg; } 30% { rotate: -7deg; } 50% { rotate: 4deg; } 70% { rotate: -2deg; } 100% { rotate: 0deg; } }
