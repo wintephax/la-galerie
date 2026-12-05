@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16202e">
+<title>La Galerie · back-office</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un outil calme pour un patron de resto, pouces et soir de service. Phrases courtes, gros boutons.
+   IDEA: le carnet de commande du comptoir : fiches papier sur sable, l'encre de la planche, un tampon "en ligne".
+   PICTURE: l'appli elle-même, et la mini-carte de la toile où l'on pose l'affiche du doigt.
+   COLOUR and TYPE: sable #efe7d8, encre #16202e, soleil #e2552b en accent, océan #1f4e79 ; nuit bleu marine. Shrikhand pour le nom, Figtree pour tout le reste.
+   LAYOUT: une colonne de téléphone (max 560px), barre d'onglets en bas, barre « Publier » qui apparaît dès qu'on change quelque chose. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#efe7d8,#0f1a2b);--card:light-dark(#fbf7ef,#17253a);--ink:light-dark(#16202e,#efe7d8);
+  --mute:light-dark(#5d6573,#9fb0c6);--line:light-dark(#ddd2bf,#26374f);--sun:#e2552b;--sun-ink:#fff;
+  --ocean:light-dark(#1f4e79,#7fb2e0);--ok:light-dark(#2f6b45,#8fd1a5);--field:light-dark(#fff,#0f1a2b);
+  --map:light-dark(#e6dcc8,#13213a);--shadow:0 1px 0 light-dark(#e4d9c5,#0a1322),0 6px 18px light-dark(rgba(22,32,46,.07),rgba(0,0,0,.3))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+input[type=range],input[type=checkbox]{accent-color:var(--sun)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.app{max-width:560px;margin:0 auto;min-height:100dvh;padding:0 16px calc(150px + env(safe-area-inset-bottom))}
+header.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 0 12px;background:var(--bg)}
+.brand{font-family:Shrikhand,serif;font-size:24px;line-height:1;transform:rotate(-3deg);flex:none}
+.brand small{display:block;font:600 13px Figtree,sans-serif;color:var(--mute);transform:rotate(3deg);margin-top:4px}
+.top .sp{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:99px;border:1.5px solid var(--ink);background:none;font-weight:600;font-size:14px;text-decoration:none;color:inherit}
+h1{font-size:32px;line-height:1.05;margin:18px 0 6px;text-wrap:balance}
+h2{font-size:20px;line-height:1.15;margin:0}
+.lead{color:var(--mute);margin:0 0 18px}
+.card{background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:16px;margin:0 0 14px}
+.row{display:flex;align-items:center;gap:10px}
+.muted{color:var(--mute)}
+.small{font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;border:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:16px;text-decoration:none}
+.btn.sun{background:var(--sun);color:var(--sun-ink)}
+.btn.ghost{background:none;color:var(--ink);border:1.5px solid var(--line)}
+.btn.danger{background:none;color:var(--sun);border:1.5px solid currentColor}
+.btn.wide{width:100%}
+.add{width:100%;min-height:52px;border:2px dashed var(--line);background:none;border-radius:14px;font-weight:600;color:var(--mute)}
+.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.quick button{min-height:96px;text-align:left;padding:14px;border:0;border-radius:18px;background:var(--card);box-shadow:var(--shadow);display:flex;flex-direction:column;justify-content:space-between;gap:8px;font-weight:700}
+.quick button span{font-weight:400;font-size:14px;color:var(--mute)}
+.quick svg{width:26px;height:26px;color:var(--sun)}
+.status{display:flex;gap:12px;align-items:center}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--ok);flex:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 22%,transparent)}
+.dot.warn{background:var(--sun);box-shadow:0 0 0 4px color-mix(in srgb,var(--sun) 22%,transparent)}
+/* Carte */
+.search{width:100%;min-height:48px;border-radius:14px;border:1.5px solid var(--line);background:var(--field);padding:0 14px;font-size:16px;margin-bottom:14px}
+.rub-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.rub-h h2{flex:1}
+.icon{width:44px;height:44px;border-radius:12px;border:0;background:none;display:grid;place-items:center;flex:none;color:var(--mute)}
+.icon svg{width:22px;height:22px}
+.note{font-size:14px;color:var(--mute);margin:-2px 0 6px}
+.plat{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.plat:first-of-type{border-top:0}
+.plat .nm{flex:1;text-align:left;background:none;border:0;padding:6px 0;min-height:44px}
+.plat .nm b{font-weight:600;display:block}
+.plat .nm i{font-style:normal;font-size:14px;color:var(--mute);display:block}
+.plat.off .nm b{text-decoration:line-through;color:var(--mute)}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--sun) 16%,transparent);color:var(--sun);margin-top:2px}
+.prix{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:12px;background:var(--field);height:46px;padding-right:10px;flex:none}
+.prix input{width:4.2em;border:0;background:none;text-align:right;font-size:17px;font-weight:700;padding:0 4px 0 8px;height:100%;font-variant-numeric:tabular-nums}
+.prix input:focus{outline:none}.prix:focus-within{border-color:var(--sun)}
+.prix span{font-weight:600;color:var(--mute)}
+.prix small{font-size:13px;color:var(--mute);padding-left:8px}
+.p2{display:flex;flex-direction:column;gap:6px;flex:none}.p2 .prix input{width:3.6em}
+/* Affiches */
+.aff{display:flex;gap:14px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:0}
+.aff img,.obj img{width:72px;height:96px;object-fit:cover;border-radius:8px;flex:none;background:var(--map)}
+.aff .t{flex:1}
+.aff b{display:block;font-size:17px}
+.badge{display:inline-block;font-size:13px;font-weight:700;padding:3px 9px;border-radius:99px;margin-top:6px}
+.badge.on{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.badge.soon{background:color-mix(in srgb,var(--ocean) 18%,transparent);color:var(--ocean)}
+.badge.off{background:color-mix(in srgb,var(--mute) 18%,transparent);color:var(--mute)}
+.upload{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px;border:2px dashed var(--sun);border-radius:18px;color:var(--sun);font-weight:700;text-align:center;margin-bottom:14px;cursor:pointer;padding:12px}
+.upload svg{width:32px;height:32px}
+.upload span{font-weight:400;font-size:14px;color:var(--mute)}
+.upload input{position:absolute;width:1px;height:1px;opacity:0}
+/* mini-carte de la toile */
+.map{position:relative;aspect-ratio:2800/2200;border-radius:14px;overflow:hidden;background:var(--map) radial-gradient(circle,color-mix(in srgb,var(--ink) 14%,transparent) 1px,transparent 1.4px) 0 0/9px 9px;touch-action:none;cursor:crosshair;border:1.5px solid var(--line)}
+.map .blk{position:absolute;border-radius:6px;background:color-mix(in srgb,var(--ink) 16%,transparent);font-size:12px;font-weight:600;color:var(--mute);display:grid;place-items:center;text-align:center;line-height:1.1;pointer-events:none}
+.map .blk.planche{border-radius:999px 999px 40% 40%}
+.map .oth{position:absolute;border-radius:3px;background:color-mix(in srgb,var(--ocean) 35%,transparent);pointer-events:none}
+.map .me{position:absolute;border-radius:3px;box-shadow:0 0 0 2px var(--sun),0 6px 14px rgba(0,0,0,.25);pointer-events:none;background:var(--sun) center/cover;transition:left .15s,top .15s}
+.map .sea{position:absolute;left:0;top:0;bottom:0;width:7%;background:linear-gradient(90deg,color-mix(in srgb,var(--ocean) 30%,transparent),transparent);pointer-events:none}
+/* champs */
+label.f{display:block;margin:0 0 14px}
+label.f>span{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+label.f input,label.f textarea,label.f select{width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--field);padding:10px 12px;font-size:16px}
+label.f textarea{min-height:96px;resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.sw{display:flex;align-items:center;gap:12px;min-height:52px;cursor:pointer}
+.sw .lb{flex:1}.sw .lb small{display:block;color:var(--mute);font-size:14px}
+.sw input{appearance:none;width:52px;height:32px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .2s;margin:0}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw input:checked{background:var(--ok)}.sw input:checked::after{transform:translateX(20px)}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:none;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.day{display:grid;grid-template-columns:4.4em minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.day:first-of-type{border-top:0}
+.day input[type=text]{min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--field);padding:0 10px;font-size:16px;width:100%}
+.day input:disabled{opacity:.45}
+.day .x{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.closed{border:2px solid var(--sun)}
+.alert{background:var(--sun);color:#fff;border-radius:14px;padding:12px 14px;font-weight:600;margin-bottom:14px}
+/* galerie : cartes postales */
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;padding:6px 4px 10px}
+.pc{border:0;padding:8px 8px 10px;background:#fbf9f4;color:#16202e;border-radius:3px;box-shadow:0 2px 0 #e4dccb,0 10px 20px rgba(22,32,46,.18);text-align:left;transform:rotate(var(--r));transition:transform .2s}
+.pc:active{transform:rotate(0) scale(.97)}
+.pc img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#ddd}
+.pc span{display:block;font:italic 15px/1.25 Georgia,serif;margin-top:8px;min-height:1.25em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc.off{opacity:.45}
+.pc.off span::after{content:" · cachée";font-style:normal;font-size:13px}
+/* boutique */
+.obj{display:flex;gap:14px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:10px 0;border-top:1px solid var(--line)}
+.obj:first-of-type{border-top:0}
+.obj img{width:64px;height:64px}
+.obj.sold{opacity:.55}
+ol.how{margin:8px 0 0;padding-left:1.3em}ol.how li{margin:4px 0}
+/* barres */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs div{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 10px;font-size:clamp(11px,3.2vw,13px);font-weight:600;color:var(--mute);text-decoration:none;min-height:56px}
+nav.tabs a svg{width:24px;height:24px}
+nav.tabs a[aria-current=page]{color:var(--ink)}
+nav.tabs a[aria-current=page] svg{color:var(--sun)}
+.pub{position:fixed;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));z-index:7;padding:0 12px;pointer-events:none;transform:translateY(140%);transition:transform .25s}
+.pub.show{transform:none}
+.pub div{max-width:536px;margin:0 auto;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;pointer-events:auto;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.pub p{flex:1;margin:0;font-weight:600;font-size:15px;line-height:1.2}
+.pub .ghost{color:var(--bg);border-color:color-mix(in srgb,var(--bg) 35%,transparent);min-height:44px;padding:0 12px}
+.pub .sun{min-height:44px}
+/* feuille du bas */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(10,16,26,.45);display:none}
+.scrim.open{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;max-height:92dvh;overflow:auto;background:var(--bg);border-radius:22px 22px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);max-width:600px;margin:0 auto}
+.sheet.open{transform:none}
+.sheet .grab{width:44px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 10px}
+.sheet .sh{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.sheet .sh h2{flex:1}
+.sheet .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}
+.sheet .acts .btn{flex:1}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));z-index:30;transform:translate(-50%,-150%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:99px;font-weight:600;transition:transform .25s;white-space:nowrap}
+.toast.show{transform:translate(-50%,0)}
+.demo{font-size:13px;color:var(--mute);text-align:center;margin:20px 0 0}
+.login{position:fixed;inset:0;z-index:50;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px}
+.login.open{display:flex}
+.login form{width:100%;max-width:380px}
+.login .brand{font-size:30px;margin-bottom:6px}
+.login .err{color:var(--sun);font-weight:600;min-height:1.4em;margin:6px 0 10px}
+.busy{opacity:.6;pointer-events:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">La Galerie<small>mon site</small></div>
+    <div class="sp"></div>
+    <a class="pill" href="/" target="_blank" rel="noopener" id="voir">Voir le site</a>
+  </header>
+  <main id="view"></main>
+  <p class="demo" id="demo" hidden>Mode essai : le serveur ne répond pas, les changements restent dans ce téléphone.</p>
+</div>
+
+<div class="pub" id="pub"><div><p id="pubtxt">Changements pas encore en ligne</p><button class="btn ghost" id="undo">Annuler</button><button class="btn sun" id="publish">Publier</button></div></div>
+
+<nav class="tabs"><div id="tabs"></div></nav>
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shtitle"></section>
+<div class="toast" id="toast" role="status"></div>
+<div class="login" id="login"><form id="loginf">
+  <div class="brand">La Galerie<small>mon site</small></div>
+  <p class="lead">Entrez le mot de passe du site pour modifier la carte, les affiches et les infos.</p>
+  <label class="f"><span>Mot de passe</span><input type="password" id="mdp" autocomplete="current-password" required></label>
+  <p class="err" id="loginerr" role="alert"></p>
+  <button class="btn sun wide" type="submit">Entrer</button>
+  <p class="small muted" style="margin-top:14px">Le téléphone reste connecté deux mois.</p>
+</form></div>
+
+<script>
+{
+/* ---------- données de départ (la carte vient de carte.js, même format) ---------- */
+const CARTE0 = {"titre":"La Carte","sousTitre":"Veggie · A.R.T. · Food · Montalivet","rubriques":[{"titre":"Smoothies","note":"50 cl","plats":[{"plat":"Henalu","prix":"5,00 €","detail":"Orange + pêche + ananas + fraise"},{"plat":"Da Bomb","prix":"5,00 €","detail":"Orange + citron + gingembre"},{"plat":"Banco Banco","prix":"5,00 €","detail":"Pastèque + pomme + citron"},{"plat":"Juice of the Day","prix":"5,00 €","detail":"Daily fresh fruits"}]},{"titre":"Fruits frais pressés","note":"33 cl","plats":[{"plat":"Orange pressée","prix":"4,00 €"},{"plat":"Citron pressé","prix":"4,00 €"}]},{"titre":"Cool drinks","plats":[{"plat":"Limonade Mascaret bio, 33 cl","prix":"4,00 €","detail":"L’originale citronnée · Framboise hibiscus · Thé noir citron"},{"plat":"Coca-Cola, 25 cl","prix":"3,00 €"},{"plat":"Jus de fruits bio, 25 cl","prix":"4,00 €","detail":"Abricot · Cocktail de fruits · Pomme"},{"plat":"Sirop à l’eau bio, 33 cl","prix":"2,00 €","detail":"Grenadine · Citron · Menthe · Pêche"},{"plat":"Ice Tea maison, 33 cl","prix":"3,00 €"},{"plat":"Eau Abatilles plate ou gazeuse, 0,5 L","prix":"3,00 €"},{"plat":"Eau Abatilles plate ou gazeuse, 1 L","prix":"4,00 €"}]},{"titre":"Beers","note":"33 cl","plats":[{"plat":"Mascaret bio","prix":"5,00 €","detail":"Brassée à Bordeaux ! Blonde « The Gallery » · Blanche"},{"plat":"Nauera Local","prix":"5,00 €","detail":"Brassée en Médoc ! Larmes des Dunes : blanche · Pale Angel : blonde · Moussting et Butterfly : blonde américaine (Pale Ale) · Wolissa : Indian Pale Ale · Redberry : ambrée, rousse · Totem : brune, avoine, orge, houblons"},{"plat":"Corona","prix":"5,00 €","detail":"La Mexicaine…"},{"plat":"Hinano","prix":"6,00 €","detail":"La Tahitienne…"},{"plat":"Bière du moment","prix":"6,00 €"},{"plat":"Ginger Ale","prix":"6,00 €"},{"plat":"La Plagiste by The Gallery, 50 cl","prix":"8,00 €","detail":"Brassée à Montalivet !"},{"plat":"MontCalifornia, Local Beer, 50 cl","prix":"8,00 €"}]},{"titre":"Hot drinks","plats":[{"plat":"Espresso bio","prix":"1,50 €"},{"plat":"Latte bio","prix":"4,00 €","detail":"The Real One"},{"plat":"Cappuccino bio","prix":"4,00 €"},{"plat":"Chocolat chaud bio","prix":"4,00 €"},{"plat":"Viennois bio","prix":"4,00 €"},{"plat":"Thé vert ou noir bio","prix":"3,00 €"},{"plat":"Yogi Tea bio","prix":"3,00 €","detail":"Au choix au comptoir"}]},{"titre":"Vins rouges","note":"Verre 12 cl / Bouteille 75 cl","plats":[{"plat":"Château Tour Haut-Caussan","prix":"5,00 € / 25,00 €","detail":"Médoc"},{"plat":"Château Cascadais bio","prix":"4,00 € / 20,00 €","detail":"Corbières"},{"plat":"Eva du Château Le Pey","prix":"4,00 € / 20,00 €","detail":"Médoc"},{"plat":"Le Puits de la Cassagne","prix":"4,00 € / 20,00 €","detail":"Côtes de Blaye"},{"plat":"Bordeaux by La Rose Mayat","prix":"4,00 € / 20,00 €","detail":"Bordeaux"}]},{"titre":"Vins blancs","note":"Verre 12 cl / Bouteille 75 cl","plats":[{"plat":"Élise du Château Le Pey, sec","prix":"5,00 € / 25,00 €","detail":"Médoc"},{"plat":"Bal des Papillons, doux","prix":"4,00 € / 20,00 €","detail":"Côtes de Gascogne"}]},{"titre":"Vins rosés","note":"Verre 12 cl / Bouteille 75 cl","plats":[{"plat":"Sainte Marguerite bio","prix":"5,00 € / 25,00 €","detail":"Côtes de Provence"},{"plat":"Le Puits de la Cassagne","prix":"4,00 € / 20,00 €","detail":"Côtes de Blaye"}]},{"titre":"Champagne","note":"Bouteille 75 cl","plats":[{"plat":"Champagne B. Martin","prix":"45,00 €"}]},{"titre":"Formule","plats":[{"plat":"Café + croissant","prix":"3,00 €"},{"plat":"Avec jus d’orange","prix":"5,00 €"},{"plat":"Supplément Latte, Cappuccino ou Thé","prix":"1,00 €"},{"plat":"Supplément Chocolat chaud ou Viennois","prix":"2,00 €"}]},{"titre":"Breakfast","plats":[{"plat":"Pancakes","prix":"6,00 €","detail":"Beurre, sirop d’érable. Recette maison !"},{"plat":"Salade de fruits frais","prix":"6,00 €"},{"plat":"Muesli","prix":"6,00 €","detail":"Fromage blanc + fruits frais + muesli + miel"},{"plat":"Tartines","prix":"5,00 €","detail":"Pain + beurre + confiture ou miel"},{"plat":"Œufs brouillés","prix":"8,00 €","detail":"Pain frais + petit panaché de salades"}]},{"titre":"Salades","note":"Servies avec frites","plats":[{"plat":"King Salade","prix":"10,00 €","detail":"Tarte maison + panaché de salades + tomates + avocat + graines"},{"plat":"Mermaid (vegan)","prix":"10,00 €","detail":"Crumble de soja bio + panaché de salades + tomates + avocat + graines"},{"plat":"Vegan Fever (vegan)","prix":"10,00 €","detail":"Houmous maison + avocats + panaché de salades + tomates + graines"},{"plat":"Salade Crudités","prix":"8,00 €","detail":"Selon saison…"},{"plat":"Pâte à tartiner","prix":"8,00 €","detail":"Houmous maison + betterave + guacamole + tapenade + olive + figue"}]},{"titre":"Plats","plats":[{"plat":"Surf Burger","prix":"10,00 €","detail":"Pain boulanger bio + steak vegan maison + sauce blanche maison + confiture d’oignons + aubergine + panaché de salades + frites"},{"plat":"Egg Burger","prix":"10,00 €","detail":"Pain boulanger bio + steak vegan maison + œuf bio + sauce blanche maison + confiture d’oignons + aubergine + panaché de salades + frites"},{"plat":"Cheese Burger","prix":"11,00 €","detail":"Pain boulanger bio + steak vegan maison + fromage + sauce blanche maison + confiture d’oignons + aubergine + panaché de salades + frites"},{"plat":"Club Sandwich","prix":"10,00 €","detail":"Pain toasté + œufs bio + avocat + carottes + panaché de salades + frites"},{"plat":"Tortilla Burrito","prix":"10,00 €","detail":"Tortilla + crumble de soja bio + haricots rouges + avocat + panaché de salades + frites + fromage"},{"plat":"Buddha Bowl","prix":"10,00 €","detail":"Same Same But Different ! Riz + lentilles + avocat + ananas + panaché de salades + sauce spéciale maison"},{"plat":"Nasi Goreng","prix":"10,00 €","detail":"Riz frit balinais aux légumes de saison + avocat + ananas + œuf bio + panaché de salades + sauce soja"},{"plat":"Mood of The Gallery","prix":"12,00 €"}]},{"titre":"Kids portions","plats":[{"plat":"Œufs brouillés","prix":"8,00 €","detail":"Avec frites, riz ou salade (jusqu’à 12h00)"},{"plat":"Portion de frites","prix":"5,00 €"},{"plat":"Mini Nasi Goreng","prix":"8,00 €","detail":"Le même en plus petit !"}]},{"titre":"Dinner","note":"Service du soir uniquement","plats":[{"plat":"Salade de chèvres chauds","prix":"12,00 €","detail":"Chèvres chauds sur toasts + panaché de salades + frites"},{"plat":"Camembert rôti au four","prix":"12,00 €","detail":"Camembert rôti à l’ail & herbes de Provence + panaché de salades + frites"}]},{"titre":"Desserts","plats":[{"plat":"Part de cake maison","prix":"4,00 €","detail":"Parfums du jour au choix au comptoir"},{"plat":"Glaces Ben & Jerry’s","prix":"4,00 €","detail":"Chunky Monkey (vegan) · Chocolate Fudge Brownie · Caramel Chew Chew · Topped Love Is… · Vanilla Pecan Brittle · Cookie Dough"}]}],"reserver":{"texte":"Réserver","tel":"05 00 00 00 00"},"pied":"Come as you are · West coast, ocean side"};
+const poster = (bg, fg, l1, l2, l3) => 'data:image/svg+xml,' + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420"><rect width="300" height="420" fill="${bg}"/>` +
+  `<circle cx="150" cy="170" r="92" fill="${fg}" opacity=".9"/><g fill="${bg}">` +
+  [0,1,2,3,4].map(i => `<rect x="40" y="${160 + i*18}" width="220" height="7"/>`).join('') + `</g>` +
+  `<text x="150" y="58" text-anchor="middle" font-family="Georgia,serif" font-style="italic" font-size="28" fill="${fg}">${l1}</text>` +
+  `<text x="150" y="330" text-anchor="middle" font-family="Impact,sans-serif" font-size="40" fill="${fg}">${l2}</text>` +
+  `<text x="150" y="372" text-anchor="middle" font-family="sans-serif" font-size="17" fill="${fg}">${l3}</text></svg>`);
+const START = {
+  carte: CARTE0,
+  affiches: [
+    { id: 'a1', titre: 'Concert d’ouverture de saison', date: '2027-04-17', heure: '20:30', texte: 'Surf rock en terrasse, entrée libre', lien: '', image: poster('#1f4e79', '#efe7d8', 'La Galerie', 'SURF ROCK', 'samedi 17 avril · 20h30'), actif: true, retrait: true, x: 300, y: 620, r: -4, taille: 'm' },
+    { id: 'a2', titre: 'Soirée vinyles', date: '2026-09-12', heure: '19:00', texte: '', lien: '', image: poster('#e2552b', '#16202e', 'La Galerie', 'VINYLES', 'samedi 12 septembre'), actif: true, retrait: true, x: 2350, y: 900, r: 5, taille: 's' },
+  ],
+  infos: {
+    tel: '05 00 00 00 00', email: 'bonjour@lagalerie.example', instagram: '@lagalerie.monta', adresse: 'Front de mer, 33930 Vendays-Montalivet',
+    saison: 'Saison · avril → octobre',
+    horaires: [
+      ['Lundi', '12h–14h30 · 19h–22h30', true], ['Mardi', '12h–14h30 · 19h–22h30', true], ['Mercredi', '12h–14h30 · 19h–22h30', true],
+      ['Jeudi', '12h–14h30 · 19h–22h30', true], ['Vendredi', '12h–15h · 19h–23h', true], ['Samedi', '12h–15h · 19h–23h', true], ['Dimanche', '12h–15h · 19h–23h', true],
+    ],
+    fermeture: { actif: false, message: 'Fermé ce soir pour soirée privée', jusqua: '' },
+    bandeau: { actif: false, texte: 'Terrasse chauffée ouverte ce week-end' },
+    ardoise: { actif: true, texte: 'Sole meunière · 29 €\nTarte aux fraises du Médoc · 9 €' },
+  },
+  galerie: [
+    { id: 'g1', legende: 'Coucher de soleil sur la terrasse', image: poster('#e2552b', '#efe7d8', '', 'TERRASSE', ''), actif: true },
+    { id: 'g2', legende: 'Les huîtres du matin', image: poster('#1f4e79', '#efe7d8', '', 'HUÎTRES', ''), actif: true },
+    { id: 'g3', legende: 'Soirée d’août', image: poster('#16202e', '#e2b04a', '', 'CONCERT', ''), actif: true },
+  ],
+  boutique: [
+    { id: 'b1', nom: 'Lanterne de calèche en laiton', prix: '120 €', detail: 'Fin XIXe, verre d’origine', image: poster('#16202e', '#e2b04a', '', 'LANTERNE', ''), vendu: false },
+    { id: 'b2', nom: 'Tonneau de chêne', prix: '80 €', detail: 'Chai du Médoc, 60 cm', image: poster('#7a4b2a', '#efe7d8', '', 'TONNEAU', ''), vendu: true },
+  ],
+};
+// Blocs fixes de la toile (index.html), pour se repérer quand on pose une affiche
+const BLOCS = [
+  { n: 'La carte', x: 1060, y: 560, w: 560, h: 1640, c: 'planche' }, { n: 'Horaires', x: 200, y: 1250, w: 380, h: 420 },
+  { n: 'Accès', x: 2150, y: 1300, w: 380, h: 420 }, { n: 'Porte', x: 1700, y: 480, w: 260, h: 420 }, { n: 'Logo', x: 1850, y: 150, w: 420, h: 260 }, { n: 'Ardoise', x: 2030, y: 900, w: 330, h: 300 },
+];
+const TAILLES = { s: 220, m: 300, l: 400 };
+
+/* ---------- état ---------- */
+const KEY = 'lg-backoffice-v2';
+let S, published, enLigne = false;
+// Mettre la forme attendue (un contenu publié ancien ou partiel ne doit rien casser)
+function completer(c) {
+  c = c && typeof c === 'object' ? c : {};
+  for (const k of ['affiches', 'galerie', 'boutique']) if (!Array.isArray(c[k])) c[k] = structuredClone(START[k]);
+  if (!c.carte || !Array.isArray(c.carte.rubriques)) c.carte = structuredClone(START.carte);
+  if (!c.carte.reserver) c.carte.reserver = { texte: 'Réserver', tel: '' };
+  c.infos = Object.assign(structuredClone(START.infos), c.infos || {});
+  delete c.publieLe;
+  return c;
+}
+// Au démarrage : le contenu en ligne vient du serveur. Un brouillon pas encore publié reste dans le téléphone,
+// et il n'est repris que s'il part bien de la version actuellement en ligne.
+async function charger() {
+  let local = null;
+  try { local = JSON.parse(localStorage.getItem(KEY)); } catch (_) {}
+  let serveur = null;
+  try {
+    const r = await fetch('/api/contenu', { cache: 'no-store' });
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) serveur = await r.json();
+  } catch (_) {}
+  if (serveur) {
+    enLigne = true;
+    published = JSON.stringify(completer(serveur));
+    if (local && local.S && local.published === published) S = completer(local.S);
+    else { if (local && local.S && local.published !== JSON.stringify(local.S)) toast('Le site a changé ailleurs : voici la version en ligne'); S = JSON.parse(published); }
+  } else {
+    $('#demo').hidden = false;
+    if (local && local.S) { S = completer(local.S); published = local.published; } else { S = completer(structuredClone(START)); published = JSON.stringify(S); }
+  }
+}
+const api = async (url, opt) => {
+  const r = await fetch(url, Object.assign({ credentials: 'same-origin' }, opt));
+  if (r.status === 401) { demanderMdp(); throw new Error('connexion'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erreur || 'erreur ' + r.status);
+  return j;
+};
+function demanderMdp() { $('#login').classList.add('open'); setTimeout(() => $('#mdp').focus(), 50); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ S, published })); } catch (_) { toast('Mémoire du téléphone pleine : image trop lourde ?'); } };
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 8);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const fmtDate = (d, h) => { if (!d) return 'Sans date'; const [y, m, j] = d.split('-').map(Number); const s = new Date(y, m - 1, j).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); return s + (h ? ' · ' + h.replace(':', 'h') : ''); };
+const etat = a => !a.actif ? ['off', 'Masquée'] : (a.retrait && a.date && a.date < today()) ? ['off', 'Terminée, retirée du site'] : ['on', 'En ligne'];
+const prixNum = p => String(p || '').replace(/\s*€\s*$/, '').trim();
+const prixTxt = v => (v = String(v).trim()) ? v.replace('.', ',') + ' €' : '';
+
+let tt;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2200); }
+
+function changed() {
+  S.carte.reserver.tel = S.infos.tel;
+  save();
+  const n = diffCount();
+  $('#pub').classList.toggle('show', n > 0);
+  $('#pubtxt').textContent = n === 1 ? '1 changement pas encore en ligne' : `${n} changements pas encore en ligne`;
+}
+function diffCount() {
+  const P = JSON.parse(published); let n = 0;
+  const cmp = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  const pl = r => (r || []).flatMap(x => x.plats.map(p => JSON.stringify(p)));
+  const a = pl(S.carte.rubriques), b = pl(P.carte.rubriques);
+  n += Math.max(a.filter(x => !b.includes(x)).length, b.filter(x => !a.includes(x)).length);
+  if (cmp(S.carte.rubriques.map(r => [r.titre, r.note]), P.carte.rubriques.map(r => [r.titre, r.note]))) n++;
+  n += S.affiches.filter(x => cmp(x, P.affiches.find(y => y.id === x.id))).length + P.affiches.filter(y => !S.affiches.some(x => x.id === y.id)).length;
+  for (const k of Object.keys(S.infos)) if (cmp(S.infos[k], P.infos[k])) n++;
+  n += S.galerie.filter(x => cmp(x, P.galerie.find(y => y.id === x.id))).length + P.galerie.filter(y => !S.galerie.some(x => x.id === y.id)).length;
+  if (cmp(S.galerie.filter(x => P.galerie.some(y => y.id === x.id)).map(x => x.id), P.galerie.filter(y => S.galerie.some(x => x.id === y.id)).map(y => y.id))) n++;
+  n += S.boutique.filter(x => cmp(x, P.boutique.find(y => y.id === x.id))).length + P.boutique.filter(y => !S.boutique.some(x => x.id === y.id)).length;
+  return n;
+}
+
+/* ---------- icônes ---------- */
+const I = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  carte: '<path d="M12 2c3 3 4 8 4 12s-1 6-4 8c-3-2-4-4-4-8s1-9 4-12z"/><path d="M12 6v14"/>',
+  aff: '<rect x="5" y="3" width="14" height="18" rx="1"/><circle cx="12" cy="10" r="3.2"/><path d="M8 16h8"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  gal: '<rect x="3" y="6" width="14" height="12" rx="1" transform="rotate(-6 10 12)"/><rect x="7" y="7" width="14" height="12" rx="1"/><path d="M9 16l3-3 2 2 2-2 3 3"/>',
+  shop: '<path d="M8 3h8l-1 4a3 3 0 0 1-6 0z"/><path d="M6 21c0-6 2-9 6-9s6 3 6 9z"/>',
+  more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  euro: '<path d="M17 6a7 7 0 1 0 0 12"/><path d="M4 10h9M4 14h9"/>',
+  board: '<rect x="3" y="4" width="18" height="13" rx="1"/><path d="M8 21l2-4M16 21l-2-4M7 9h6M7 12h9"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+};
+const ic = (k, sw = 1.8) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+const TABS = [['accueil', 'Accueil', 'home'], ['carte', 'La carte', 'carte'], ['affiches', 'Affiches', 'aff'], ['galerie', 'Galerie', 'gal'], ['infos', 'Infos', 'info'], ['boutique', 'Boutique', 'shop']];
+
+/* ---------- vues ---------- */
+const V = {};
+V.accueil = () => {
+  const h = new Date().getHours(), salut = h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour';
+  const n = diffCount(), f = S.infos.fermeture;
+  const next = S.affiches.filter(a => etat(a)[0] === 'on').sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  return `<h1>${salut} !</h1><p class="lead">Que voulez-vous changer sur le site ?</p>
+  ${f.actif ? `<div class="alert">Le site affiche : « ${esc(f.message)} »</div>` : ''}
+  <div class="card status"><span class="dot ${n ? 'warn' : ''}"></span><div><b>${n ? 'Des changements attendent' : 'Le site est à jour'}</b><div class="small muted">${n ? 'Appuyez sur Publier en bas pour les mettre en ligne.' : 'Tout ce que vous voyez ici est en ligne.'}</div></div></div>
+  <div class="quick">
+    <button data-go="carte">${ic('euro')}Changer un prix<span>Ou un plat de la carte</span></button>
+    <button data-act="newaff">${ic('aff')}Ajouter une affiche<span>Concert, soirée, expo</span></button>
+    <button data-act="ardoise">${ic('board')}Ardoise du jour<span>${S.infos.ardoise.actif ? 'Affichée' : 'Cachée'}</span></button>
+    <button data-act="fermer">${ic('lock')}${f.actif ? 'Rouvrir' : 'Fermeture exceptionnelle'}<span>${f.actif ? 'Enlever le message' : 'Ce soir, une semaine…'}</span></button>
+  </div>
+  <div class="card"><h2>Sur le site en ce moment</h2>
+    ${next.length ? next.map(a => `<button class="aff" data-aff="${esc(a.id)}" style="margin-top:12px"><img src="${esc(a.image)}" alt=""><div class="t"><b>${esc(a.titre)}</b><span class="small muted">${esc(fmtDate(a.date, a.heure))}</span></div></button>`).join('') : '<p class="muted">Aucune affiche en ligne.</p>'}
+  </div>
+  ${enLigne ? '<p style="text-align:center;margin:18px 0 0"><button class="pill" onclick="seDeconnecter()">Se déconnecter</button></p>' : ''}`;
+};
+
+V.carte = () => {
+  const q = (V.q || '').toLowerCase();
+  const rubs = S.carte.rubriques.map((r, ri) => {
+    const plats = r.plats.map((p, pi) => ({ p, pi })).filter(({ p }) => !q || (p.plat + ' ' + (p.detail || '')).toLowerCase().includes(q));
+    if (q && !plats.length) return '';
+    return `<div class="card"><div class="rub-h"><h2>${esc(r.titre)}</h2><button class="icon" data-rub="${ri}" aria-label="Modifier la rubrique ${esc(r.titre)}">${ic('more', 2.4)}</button></div>
+      ${r.note ? `<p class="note">${esc(r.note)}</p>` : ''}
+      ${plats.map(({ p, pi }) => `<div class="plat ${p.cache ? 'off' : ''}">
+        <button class="nm" data-plat="${ri}.${pi}"><b>${esc(p.plat)}</b>${p.detail ? `<i>${esc(p.detail)}</i>` : ''}${p.cache ? '<span class="tag">Caché ce soir</span>' : ''}</button>
+        ${String(p.prix).includes('/') ? `<div class="p2">${p.prix.split('/').map((v, k) => `<label class="prix"><small>${k ? 'Bout.' : 'Verre'}</small><input inputmode="decimal" aria-label="Prix ${k ? 'bouteille' : 'verre'} de ${esc(p.plat)}" value="${esc(prixNum(v))}" data-prix2="${ri}.${pi}.${k}"><span>€</span></label>`).join('')}</div>`
+        : `<label class="prix"><input inputmode="decimal" aria-label="Prix de ${esc(p.plat)}" value="${esc(prixNum(p.prix))}" data-prix="${ri}.${pi}"><span>€</span></label>`}</div>`).join('')}
+      ${q ? '' : `<button class="add" data-addplat="${ri}" style="margin-top:8px">+ Ajouter un plat</button>`}</div>`;
+  }).join('');
+  return `<h1>La carte</h1><p class="lead">Touchez un prix pour le changer. Touchez un plat pour le modifier ou le cacher.</p>
+  <input class="search" type="search" placeholder="Chercher un plat…" id="q" value="${esc(V.q || '')}">
+  ${rubs || '<p class="muted">Aucun plat ne correspond.</p>'}
+  ${q ? '' : '<button class="add" data-act="addrub">+ Nouvelle rubrique</button>'}`;
+};
+
+V.affiches = () => `<h1>Affiches</h1><p class="lead">Elles apparaissent sur la toile du site, là où vous les posez.</p>
+  <label class="upload">${ic('aff')}Nouvelle affiche<span>Photo ou image depuis le téléphone</span><input type="file" accept="image/*" id="newaff"></label>
+  ${S.affiches.length ? S.affiches.map(a => { const [k, t] = etat(a); return `<div class="card"><button class="aff" data-aff="${esc(a.id)}"><img src="${esc(a.image)}" alt=""><div class="t"><b>${esc(a.titre || 'Sans titre')}</b><span class="small muted">${esc(fmtDate(a.date, a.heure))}</span><br><span class="badge ${k}">${t}</span></div></button></div>`; }).join('') : '<p class="muted">Pas encore d’affiche.</p>'}`;
+
+V.infos = () => {
+  const i = S.infos;
+  return `<h1>Infos pratiques</h1><p class="lead">Horaires, contact et messages du moment.</p>
+  <div class="card ${i.fermeture.actif ? 'closed' : ''}">
+    <label class="sw"><span class="lb"><b>Fermeture exceptionnelle</b><small>Un message bien visible sur le site</small></span><input type="checkbox" data-k="fermeture.actif" ${i.fermeture.actif ? 'checked' : ''}></label>
+    ${i.fermeture.actif ? `<label class="f"><span>Message</span><input data-k="fermeture.message" value="${esc(i.fermeture.message)}"></label>
+    <label class="f" style="margin:0"><span>Jusqu’au (le message disparaît tout seul)</span><input type="date" data-k="fermeture.jusqua" value="${esc(i.fermeture.jusqua)}"></label>` : ''}
+  </div>
+  <div class="card"><label class="sw"><span class="lb"><b>Bandeau d’info</b><small>Une phrase en haut du site</small></span><input type="checkbox" data-k="bandeau.actif" ${i.bandeau.actif ? 'checked' : ''}></label>
+    ${i.bandeau.actif ? `<label class="f" style="margin:0"><span>Texte</span><input data-k="bandeau.texte" value="${esc(i.bandeau.texte)}"></label>` : ''}</div>
+  <div class="card"><label class="sw"><span class="lb"><b>Ardoise du jour</b><small>Suggestions hors carte, une par ligne</small></span><input type="checkbox" data-k="ardoise.actif" ${i.ardoise.actif ? 'checked' : ''}></label>
+    ${i.ardoise.actif ? `<label class="f" style="margin:0"><span>Suggestions</span><textarea data-k="ardoise.texte">${esc(i.ardoise.texte)}</textarea></label>` : ''}</div>
+  <div class="card"><h2 style="margin-bottom:6px">Horaires</h2>
+    <label class="f"><span>Période</span><input data-k="saison" value="${esc(i.saison)}"></label>
+    ${i.horaires.map(([j, h, o], k) => `<div class="day"><b>${j.slice(0, 3)}.</b><input type="text" aria-label="Horaires du ${j}" value="${esc(o ? h : 'Fermé')}" data-h="${k}" ${o ? '' : 'disabled'}><label class="x"><input type="checkbox" data-o="${k}" ${o ? 'checked' : ''}>ouvert</label></div>`).join('')}
+  </div>
+  <div class="card"><h2 style="margin-bottom:12px">Contact</h2>
+    <label class="f"><span>Téléphone (aussi le bouton Réserver de la carte)</span><input type="tel" data-k="tel" value="${esc(i.tel)}"></label>
+    <label class="f"><span>Adresse</span><input data-k="adresse" value="${esc(i.adresse)}"></label>
+    <div class="two"><label class="f"><span>Email</span><input type="email" data-k="email" value="${esc(i.email)}"></label>
+    <label class="f"><span>Instagram</span><input data-k="instagram" value="${esc(i.instagram)}"></label></div>
+  </div>`;
+};
+
+const ROT = [-4, 3, -2, 5, -5, 2];
+V.galerie = () => `<h1>Galerie photo</h1><p class="lead">Derrière la porte du site, ces photos sont des cartes postales que l’on peut attraper et déplacer partout à l’écran.</p>
+  <label class="upload">${ic('gal')}Importer des photos<span>Une ou plusieurs à la fois, depuis le téléphone</span><input type="file" accept="image/*" multiple id="newphotos"></label>
+  ${S.galerie.length ? `<div class="cards">${S.galerie.map((g, k) => `<button class="pc ${g.actif ? '' : 'off'}" style="--r:${ROT[k % ROT.length]}deg" data-gal="${esc(g.id)}"><img src="${esc(g.image)}" alt=""><span>${esc(g.legende || 'Sans légende')}</span></button>`).join('')}</div>
+  <p class="small muted">${S.galerie.filter(g => g.actif).length} cartes postales sur le site. Touchez-en une pour écrire une légende, la déplacer ou l’enlever.</p>` : '<p class="muted">Pas encore de photo.</p>'}`;
+
+V.boutique = () => `<h1>La boutique</h1><p class="lead">Les antiquités d’à côté, en vitrine sur le site.</p>
+  <div class="card"><h2>Comment ça marcherait</h2><ol class="how">
+    <li>Une photo prise au téléphone, un nom, un prix.</li>
+    <li>L’objet apparaît dans la salle derrière la porte du site, comme un tableau accroché.</li>
+    <li>Pas de paiement en ligne : un bouton « Il m’intéresse » appelle ou envoie un SMS.</li>
+    <li>Vendu ? Un appui, il passe en « vendu » puis disparaît.</li></ol>
+    <p class="small muted" style="margin:10px 0 0">Pas encore branché sur le site : à valider ensemble.</p></div>
+  <label class="upload">${ic('shop')}Ajouter un objet<span>Photo depuis le téléphone</span><input type="file" accept="image/*" id="newobj"></label>
+  <div class="card">${S.boutique.length ? S.boutique.map(o => `<button class="obj ${o.vendu ? 'sold' : ''}" data-obj="${esc(o.id)}"><img src="${esc(o.image)}" alt=""><div style="flex:1"><b>${esc(o.nom)}</b><div class="small muted">${esc(o.detail)}</div><span class="badge ${o.vendu ? 'off' : 'on'}">${o.vendu ? 'Vendu' : esc(o.prix)}</span></div></button>`).join('') : '<p class="muted">La vitrine est vide.</p>'}</div>`;
+
+
+/* ---------- rendu ---------- */
+function route() {
+  let v = location.hash.slice(1); if (!V[v]) v = 'accueil';
+  $('#view').innerHTML = V[v]();
+  $('#tabs').innerHTML = TABS.map(([k, t, i]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ''}>${ic(i)}${t}</a>`).join('');
+  V.cur = v;
+}
+const rerender = () => { const y = scrollY; route(); scrollTo(0, y); };
+addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
+
+/* ---------- feuille du bas ---------- */
+let onClose = null;
+function sheet(title, html, bind) {
+  const sh = $('#sheet');
+  sh.innerHTML = `<div class="grab"></div><div class="sh"><h2 id="shtitle">${esc(title)}</h2><button class="icon" data-close aria-label="Fermer">${ic('close', 2.2)}</button></div>${html}`;
+  sh.classList.add('open'); $('#scrim').classList.add('open'); sh.scrollTop = 0;
+  if (bind) bind(sh);
+}
+function closeSheet() { $('#sheet').classList.remove('open'); $('#scrim').classList.remove('open'); if (onClose) { const f = onClose; onClose = null; f(); } rerender(); }
+$('#scrim').addEventListener('click', closeSheet);
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('#sheet').classList.contains('open')) closeSheet(); });
+
+const field = (lab, key, val, type = 'text', extra = '') => `<label class="f"><span>${lab}</span><input type="${type}" data-f="${key}" value="${esc(val)}" ${extra}></label>`;
+function bindFields(sh, obj, after) {
+  sh.addEventListener('input', e => {
+    const k = e.target.dataset.f; if (!k) return;
+    obj[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (after) after(k); changed();
+  });
+}
+
+function editPlat(ri, pi) {
+  const r = S.carte.rubriques[ri], p = r.plats[pi];
+  sheet('Modifier le plat', `${field('Nom du plat', 'plat', p.plat)}${field('Petite ligne dessous (facultatif)', 'detail', p.detail || '')}
+    ${field('Prix', 'prix', prixNum(p.prix), 'text', 'inputmode="decimal"')}
+    <label class="sw"><span class="lb"><b>Caché ce soir</b><small>Plus de stock ? Le plat disparaît du site sans être effacé</small></span><input type="checkbox" data-f="cache" ${p.cache ? 'checked' : ''}></label>
+    <div class="acts"><button class="btn ghost" data-mv="-1">Monter</button><button class="btn ghost" data-mv="1">Descendre</button></div>
+    <div class="acts"><button class="btn danger" data-del>Supprimer</button><button class="btn" data-close>OK</button></div>`, sh => {
+    sh.addEventListener('input', e => { const k = e.target.dataset.f; if (!k) return;
+      if (k === 'prix') p.prix = prixTxt(e.target.value); else if (k === 'cache') { if (e.target.checked) p.cache = true; else delete p.cache; }
+      else if (k === 'detail' && !e.target.value) delete p.detail; else p[k] = e.target.value; changed(); });
+    sh.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const j = pi + +b.dataset.mv; if (j < 0 || j >= r.plats.length) return; [r.plats[pi], r.plats[j]] = [r.plats[j], r.plats[pi]]; pi = j; changed(); toast('Déplacé'); });
+    sh.querySelector('[data-del]').onclick = () => { r.plats.splice(pi, 1); changed(); closeSheet(); toast('Plat supprimé'); };
+  });
+}
+function editRub(ri) {
+  const r = S.carte.rubriques[ri];
+  sheet('Rubrique', `${field('Titre', 'titre', r.titre)}${field('Note sous le titre (facultatif)', 'note', r.note || '')}
+    <div class="acts"><button class="btn ghost" data-mv="-1">Monter</button><button class="btn ghost" data-mv="1">Descendre</button></div>
+    <div class="acts"><button class="btn danger" data-del>Supprimer la rubrique</button><button class="btn" data-close>OK</button></div>`, sh => {
+    bindFields(sh, r, k => { if (k === 'note' && !r.note) delete r.note; });
+    sh.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const R = S.carte.rubriques, j = ri + +b.dataset.mv; if (j < 0 || j >= R.length) return; [R[ri], R[j]] = [R[j], R[ri]]; ri = j; changed(); toast('Déplacée'); });
+    const del = sh.querySelector('[data-del]');
+    del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = `Oui, supprimer ${r.plats.length} plats`; return; } S.carte.rubriques.splice(ri, 1); changed(); closeSheet(); toast('Rubrique supprimée'); };
+  });
+}
+
+function mapHtml(a) {
+  const pct = (v, t) => (v / t * 100).toFixed(2) + '%';
+  const w = TAILLES[a.taille] || 300, h = w * 1.4;
+  return `<div class="map" id="map" aria-label="Toile du site : touchez pour placer l’affiche"><div class="sea"></div>
+    ${BLOCS.map(b => `<div class="blk ${b.c || ''}" style="left:${pct(b.x, 2800)};top:${pct(b.y, 2200)};width:${pct(b.w, 2800)};height:${pct(Math.min(b.h, 2200 - b.y), 2200)}">${b.n}</div>`).join('')}
+    ${S.affiches.filter(o => o !== a && o.actif).map(o => { const ow = TAILLES[o.taille] || 300; return `<div class="oth" style="left:${pct(o.x, 2800)};top:${pct(o.y, 2200)};width:${pct(ow, 2800)};height:${pct(ow * 1.4, 2200)}"></div>`; }).join('')}
+    <div class="me" id="me" style="left:${pct(a.x, 2800)};top:${pct(a.y, 2200)};width:${pct(w, 2800)};height:${pct(h, 2200)};transform:rotate(${a.r}deg);background-image:url(&quot;${esc(a.image)}&quot;)"></div></div>`;
+}
+function editAff(id, isNew) {
+  const a = S.affiches.find(x => x.id === id); if (!a) return;
+  const seg = () => ['s', 'm', 'l'].map(t => `<button type="button" data-t="${t}" aria-pressed="${a.taille === t}">${{ s: 'Petite', m: 'Moyenne', l: 'Grande' }[t]}</button>`).join('');
+  sheet(isNew ? 'Nouvelle affiche' : 'Affiche', `
+    ${field('Titre', 'titre', a.titre, 'text', 'placeholder="Ex. Concert de jazz"')}
+    <div class="two">${field('Date', 'date', a.date, 'date')}${field('Heure', 'heure', a.heure, 'time')}</div>
+    ${field('Petit texte (facultatif)', 'texte', a.texte, 'text', 'placeholder="Entrée libre, réservation conseillée"')}
+    ${field('Lien billetterie (facultatif)', 'lien', a.lien, 'url', 'placeholder="https://"')}
+    <label class="f"><span>Où la poser sur la toile ? Touchez la carte.</span></label><div id="mapbox">${mapHtml(a)}</div>
+    <p class="small muted" style="margin:6px 0 14px">À gauche, l’océan. Évitez la planche et les autres blocs.</p>
+    <label class="f"><span>Taille</span></label><div class="seg" id="seg" style="margin:-8px 0 14px">${seg()}</div>
+    <label class="f"><span>Inclinaison</span><input type="range" min="-12" max="12" step="1" value="${a.r}" data-f="r" style="min-height:44px;padding:0;border:0;background:none"></label>
+    <label class="sw"><span class="lb"><b>Retirer après la date</b><small>L’affiche disparaît le lendemain de l’événement</small></span><input type="checkbox" data-f="retrait" ${a.retrait ? 'checked' : ''}></label>
+    <label class="sw"><span class="lb"><b>Visible sur le site</b></span><input type="checkbox" data-f="actif" ${a.actif ? 'checked' : ''}></label>
+    <label class="btn ghost wide" style="margin:6px 0 4px;cursor:pointer">Changer l’image<input type="file" accept="image/*" id="chimg" style="position:absolute;opacity:0;width:1px"></label>
+    <div class="acts"><button class="btn danger" data-del>Supprimer</button><button class="btn" data-close>OK</button></div>`, sh => {
+    const redraw = () => { sh.querySelector('#mapbox').innerHTML = mapHtml(a); };
+    bindFields(sh, a, k => { if (k === 'r') { a.r = +a.r; sh.querySelector('#me').style.transform = `rotate(${a.r}deg)`; } });
+    sh.querySelector('#seg').onclick = e => { const t = e.target.dataset.t; if (!t) return; a.taille = t; sh.querySelector('#seg').innerHTML = seg(); redraw(); changed(); };
+    sh.querySelector('#mapbox').addEventListener('pointerdown', e => {
+      const m = sh.querySelector('#map'); if (!m) return; const b = m.getBoundingClientRect(), w = TAILLES[a.taille] || 300;
+      a.x = Math.round(Math.max(0, Math.min(2800 - w, (e.clientX - b.left) / b.width * 2800 - w / 2)));
+      a.y = Math.round(Math.max(0, Math.min(2200 - w * 1.4, (e.clientY - b.top) / b.height * 2200 - w * .7)));
+      redraw(); changed();
+    });
+    sh.querySelector('#chimg').onchange = e => readImg(e.target.files[0], src => { a.image = src; redraw(); changed(); });
+    const del = sh.querySelector('[data-del]');
+    del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Sûr ? Supprimer'; return; } S.affiches = S.affiches.filter(x => x !== a); changed(); closeSheet(); toast('Affiche supprimée'); };
+  });
+}
+function editGal(id) {
+  const g = S.galerie.find(x => x.id === id); if (!g) return;
+  let i = S.galerie.indexOf(g);
+  sheet('Carte postale', `<img src="${esc(g.image)}" alt="" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:var(--map);margin-bottom:14px">
+    ${field('Légende (facultatif, écrite sur la carte)', 'legende', g.legende, 'text', 'placeholder="Ex. La terrasse en août"')}
+    ${field('Date (facultatif, écrite au dos de la carte)', 'date', g.date || '', 'date')}
+    <label class="sw"><span class="lb"><b>Visible sur le site</b></span><input type="checkbox" data-f="actif" ${g.actif ? 'checked' : ''}></label>
+    <div class="acts"><button class="btn ghost" data-mv="-1">Plus tôt</button><button class="btn ghost" data-mv="1">Plus tard</button></div>
+    <p class="small muted" style="margin:6px 0 0">L’ordre décide quelles cartes sont sur le dessus de la pile.</p>
+    <div class="acts"><button class="btn danger" data-del>Supprimer</button><button class="btn" data-close>OK</button></div>`, sh => {
+    bindFields(sh, g);
+    sh.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const G = S.galerie, j = i + +b.dataset.mv; if (j < 0 || j >= G.length) return; [G[i], G[j]] = [G[j], G[i]]; i = j; changed(); toast('Déplacée'); });
+    const del = sh.querySelector('[data-del]');
+    del.onclick = () => { if (!del.dataset.sure) { del.dataset.sure = 1; del.textContent = 'Sûr ? Supprimer'; return; } S.galerie = S.galerie.filter(x => x !== g); changed(); closeSheet(); toast('Photo supprimée'); };
+  });
+}
+function editObj(id) {
+  const o = S.boutique.find(x => x.id === id); if (!o) return;
+  sheet('Objet de la boutique', `<img src="${esc(o.image)}" alt="" style="width:100%;max-height:240px;object-fit:contain;border-radius:12px;background:var(--map);margin-bottom:14px">
+    ${field('Nom', 'nom', o.nom)}${field('Prix', 'prix', o.prix, 'text', 'inputmode="decimal"')}${field('Description courte', 'detail', o.detail)}
+    <label class="sw"><span class="lb"><b>Vendu</b><small>Reste affiché « vendu » quelques jours</small></span><input type="checkbox" data-f="vendu" ${o.vendu ? 'checked' : ''}></label>
+    <div class="acts"><button class="btn danger" data-del>Retirer</button><button class="btn" data-close>OK</button></div>`, sh => {
+    bindFields(sh, o);
+    sh.querySelector('[data-del]').onclick = () => { S.boutique = S.boutique.filter(x => x !== o); changed(); closeSheet(); };
+  });
+}
+
+// Image du téléphone : réduite (1200 px max) avant d'être gardée
+// En ligne, elle est envoyée tout de suite au serveur, qui renvoie son adresse (/media/…).
+function readImg(file, cb, err) {
+  if (!file) return;
+  const url = URL.createObjectURL(file), img = new Image();
+  const max = enLigne ? 1600 : 1200;
+  img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    if (!enLigne) return cb(c.toDataURL('image/jpeg', .82));
+    toast('Envoi de la photo…');
+    c.toBlob(async blob => {
+      try { const j = await api('/api/image', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: blob }); cb(j.url); }
+      catch (e) { if (e.message !== 'connexion') toast('La photo n’est pas partie : ' + e.message); if (err) err(); }
+    }, 'image/jpeg', .85); };
+  img.onerror = () => { toast('Cette image ne s’ouvre pas'); if (err) err(); };
+  img.src = url;
+}
+function newAff(file) {
+  const go = src => { const a = { id: uid(), titre: '', date: '', heure: '', texte: '', lien: '', image: src, actif: true, retrait: true, x: 2300, y: 1750, r: -3, taille: 'm' };
+    S.affiches.unshift(a); changed(); if (V.cur !== 'affiches') location.hash = 'affiches'; editAff(a.id, true); };
+  if (file) readImg(file, go); else go(poster('#16202e', '#efe7d8', 'La Galerie', 'AFFICHE', 'votre image ici'));
+}
+
+/* ---------- interactions ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('button,a'); if (!t) return;
+  const d = t.dataset;
+  if ('close' in d) return closeSheet();
+  if (d.go) location.hash = d.go;
+  else if (d.plat) { const [r, p] = d.plat.split('.').map(Number); editPlat(r, p); }
+  else if (d.rub) editRub(+d.rub);
+  else if (d.addplat) { const r = S.carte.rubriques[+d.addplat]; r.plats.push({ plat: 'Nouveau plat', prix: '' }); changed(); editPlat(+d.addplat, r.plats.length - 1); }
+  else if (d.aff) editAff(d.aff);
+  else if (d.obj) editObj(d.obj);
+  else if (d.gal) editGal(d.gal);
+  else if (d.act === 'addrub') { S.carte.rubriques.push({ titre: 'Nouvelle rubrique', plats: [] }); changed(); editRub(S.carte.rubriques.length - 1); }
+  else if (d.act === 'newaff') newAff();
+  else if (d.act === 'ardoise') { const ar = S.infos.ardoise;
+    sheet('Ardoise du jour', `<label class="sw"><span class="lb"><b>Afficher l’ardoise</b></span><input type="checkbox" data-f="actif" ${ar.actif ? 'checked' : ''}></label>
+      <label class="f"><span>Une suggestion par ligne</span><textarea data-f="texte">${esc(ar.texte)}</textarea></label><button class="btn wide" data-close>OK</button>`, sh => bindFields(sh, ar)); }
+  else if (d.act === 'fermer') { const f = S.infos.fermeture;
+    if (f.actif) { f.actif = false; changed(); rerender(); toast('Message de fermeture enlevé'); return; }
+    sheet('Fermeture exceptionnelle', `${field('Message affiché sur le site', 'message', f.message)}${field('Jusqu’au (facultatif)', 'jusqua', f.jusqua, 'date')}
+      <button class="btn sun wide" id="okf">Afficher ce message</button>`, sh => { bindFields(sh, f); sh.querySelector('#okf').onclick = () => { f.actif = true; changed(); closeSheet(); }; }); }
+});
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'q') { V.q = el.value; const p = el.selectionStart; rerender(); const q = $('#q'); q.focus(); q.setSelectionRange(p, p); return; }
+  if (el.dataset.prix2) { const [r, p, k] = el.dataset.prix2.split('.').map(Number), pl = S.carte.rubriques[r].plats[p], parts = pl.prix.split('/').map(prixNum);
+    parts[k] = el.value; pl.prix = parts.map(v => prixTxt(v) || '–').join(' / '); changed(); return; }
+  if (el.dataset.prix) { const [r, p] = el.dataset.prix.split('.').map(Number); S.carte.rubriques[r].plats[p].prix = prixTxt(el.value); changed(); return; }
+  if (el.closest('#sheet')) return;
+  if (el.dataset.k) { const ks = el.dataset.k.split('.'); let o = S.infos; while (ks.length > 1) o = o[ks.shift()];
+    o[ks[0]] = el.type === 'checkbox' ? el.checked : el.value; changed(); if (el.type === 'checkbox') rerender(); return; }
+  if (el.dataset.h) { S.infos.horaires[+el.dataset.h][1] = el.value; changed(); return; }
+  if (el.dataset.o) { S.infos.horaires[+el.dataset.o][2] = el.checked; changed(); rerender(); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'newaff') { newAff(e.target.files[0]); e.target.value = ''; }
+  if (e.target.id === 'newphotos') { const fs = [...e.target.files]; let left = fs.length; e.target.value = '';
+    const done = () => { if (--left === 0) { changed(); rerender(); } };
+    fs.forEach(f => readImg(f, src => { S.galerie.unshift({ id: uid(), legende: '', image: src, actif: true }); toast('Photo ajoutée'); done(); }, done)); }
+  if (e.target.id === 'newobj') readImg(e.target.files[0], src => { const o = { id: uid(), nom: 'Nouvel objet', prix: '', detail: '', image: src, vendu: false }; S.boutique.unshift(o); changed(); rerender(); editObj(o.id); });
+});
+$('#publish').onclick = async () => {
+  const b = $('#publish');
+  if (!enLigne) { published = JSON.stringify(S); changed(); rerender(); toast('Mode essai : gardé dans ce téléphone'); return; }
+  const envoi = JSON.stringify(S);
+  b.classList.add('busy'); b.textContent = 'Envoi…';
+  try { await api('/api/contenu', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: envoi });
+    published = envoi; changed(); rerender(); toast('C’est en ligne !'); }
+  catch (e) { if (e.message !== 'connexion') toast('Pas publié : ' + e.message + '. Réessayez.'); }
+  finally { b.classList.remove('busy'); b.textContent = 'Publier'; }
+};
+$('#undo').onclick = () => { const u = $('#undo'); if (!u.dataset.sure) { u.dataset.sure = 1; u.textContent = 'Sûr ?'; setTimeout(() => { delete u.dataset.sure; u.textContent = 'Annuler'; }, 3000); return; }
+  delete u.dataset.sure; u.textContent = 'Annuler'; S = JSON.parse(published); changed(); rerender(); toast('Changements annulés'); };
+
+$('#loginf').onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target; f.classList.add('busy'); $('#loginerr').textContent = '';
+  try {
+    const r = await fetch('/api/connexion', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ motDePasse: $('#mdp').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { $('#loginerr').textContent = r.status === 401 ? 'Ce n’est pas le bon mot de passe.' : (j.erreur || 'Le serveur ne répond pas.'); return; }
+    $('#mdp').value = ''; $('#login').classList.remove('open'); toast('Bienvenue !');
+  } catch (_) { $('#loginerr').textContent = 'Pas de connexion internet ?'; }
+  finally { f.classList.remove('busy'); }
+};
+window.seDeconnecter = async () => { try { await fetch('/api/deconnexion', { method: 'POST' }); } catch (_) {} demanderMdp(); };
+
+(async () => {
+  await charger();
+  if (enLigne) { const r = await fetch('/api/moi').catch(() => null); if (!r || r.status === 401) demanderMdp(); }
+  route(); changed();
+})();
+}
+</script>
+</body>
+</html>

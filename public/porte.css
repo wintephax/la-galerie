@@ -1,0 +1,176 @@
+/* =========================================================
+   LA GALERIE — la porte ancienne et la salle intime (porte.js)
+   Couleurs de la salle : lumière tamisée, chaude, très sombre.
+   ========================================================= */
+:root {
+  --salle-mur: #17120e;
+  --salle-sol: #0d0a08;
+  --salle-lumiere: 233, 190, 120;   /* rgb de la lumière des lampes */
+  --salle-texte: #e9dfcc;
+}
+
+/* ---------- La porte, sur la toile ---------- */
+.porte { width: 250px; z-index: 2; }
+.porte-cadre {
+  position: relative; display: block; width: 100%; aspect-ratio: 250 / 400;
+  padding: 16px 16px 0; border: 0; cursor: pointer; font: inherit; color: inherit;
+  background:
+    radial-gradient(circle, rgba(251,247,239,.16) 1px, transparent 1.4px) 0 0 / 5px 5px,
+    var(--ink);
+  border-radius: 125px 125px 0 0;           /* encadrement en pierre, en arche comme les blocs */
+  outline: none;
+}
+.porte-cadre:focus-visible { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
+.porte-baie {
+  position: relative; display: block; width: 100%; height: 100%;
+  border-radius: 109px 109px 0 0; overflow: hidden;
+  perspective: 900px; perspective-origin: 50% 55%;
+}
+/* Ce qu'on devine derrière les battants : la pièce, une lumière chaude */
+.porte-fond {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 60% 38% at 50% 34%, rgba(var(--salle-lumiere), .55), transparent 70%),
+    radial-gradient(circle, rgba(var(--salle-lumiere), .22) 1px, transparent 1.5px) 0 0 / 4px 4px,
+    linear-gradient(var(--salle-mur) 70%, var(--salle-sol) 70%);
+}
+.porte-fond::before, .porte-fond::after {     /* deux cadres accrochés au fond */
+  content: ""; position: absolute; top: 26%; width: 18%; height: 20%;
+  border: 2px solid rgba(var(--salle-lumiere), .55); background: rgba(var(--salle-lumiere), .12);
+}
+.porte-fond::before { left: 24%; }
+.porte-fond::after { right: 24%; height: 15%; top: 29%; }
+
+/* Les deux battants (placeholder : planches, ferrures, clous) */
+.porte-battant {
+  position: absolute; top: 0; bottom: 0; width: 50%;
+  backface-visibility: hidden;
+  transition: transform 1.5s cubic-bezier(.55,.02,.25,1), filter 1.5s ease;
+  background:
+    radial-gradient(circle, rgba(0,0,0,.28) 1px, transparent 1.3px) 0 0 / 4px 4px,                         /* trame */
+    radial-gradient(circle at 50% 50%, #cfc6b4 2.4px, #1d1d1d 3px, transparent 3.6px) 50% 21px / 28px 92px, /* clous */
+    linear-gradient(transparent 0 14%, #262626 14% 17.5%, transparent 17.5% 50%, #262626 50% 53.5%, transparent 53.5% 82%, #262626 82% 85.5%, transparent 85.5%), /* pentures */
+    repeating-linear-gradient(90deg, #8d8678 0 2px, #6f695e 2px 27px, #5d584f 27px 29px),                 /* planches */
+    #6f695e;
+}
+.porte-battant.g { left: 0; transform-origin: 0 50%; box-shadow: inset -1px 0 0 #1d1d1d; }
+.porte-battant.d { right: 0; transform-origin: 100% 50%; box-shadow: inset 1px 0 0 #1d1d1d; }
+.porte-battant::after {                     /* anneau de heurtoir */
+  content: ""; position: absolute; top: 52%; width: 22px; height: 22px; border-radius: 50%;
+  border: 3px solid #1d1d1d; box-shadow: 0 0 0 1px #cfc6b4;
+}
+.porte-battant.g::after { right: 12px; }
+.porte-battant.d::after { left: 12px; }
+/* Vrai asset (data-img sur le bloc) : chaque battant affiche sa moitié de la photo */
+.porte[data-img] .porte-battant { background-size: 200% 100%; background-repeat: no-repeat; }
+.porte[data-img] .porte-battant.g { background-position: 0 0; }
+.porte[data-img] .porte-battant.d { background-position: 100% 0; }
+.porte[data-img] .porte-battant::after { display: none; }
+
+.porte:hover .porte-battant.g { transform: rotateY(4deg); }   /* la porte cède un peu sous la main */
+.porte:hover .porte-battant.d { transform: rotateY(-4deg); }
+.porte.ouverte .porte-battant.g { transform: rotateY(84deg); filter: brightness(.55); }
+.porte.ouverte .porte-battant.d { transform: rotateY(-84deg); filter: brightness(.55); }
+
+/* La lumière qui sort sur le sol quand ça s'ouvre */
+.porte::after {
+  content: ""; position: absolute; left: 10%; right: 10%; top: 100%; height: 90px; pointer-events: none;
+  background: radial-gradient(ellipse 50% 100% at 50% 0, rgba(var(--salle-lumiere), .55), transparent 75%);
+  clip-path: polygon(22% 0, 78% 0, 100% 100%, 0 100%);
+  opacity: 0; transition: opacity 1.4s ease .3s;
+}
+.porte.ouverte::after { opacity: 1; }
+.porte-cartel { margin-top: 12px; text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: .14em; opacity: .6; }
+.porte:hover .porte-cartel { opacity: 1; }
+
+/* ---------- Pendant le passage ---------- */
+.porte-voile {
+  position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse 38% 46% at 50% 50%, transparent 30%, #050403 100%);
+}
+.porte-voile.actif { pointer-events: auto; cursor: default; }
+.ui { transition: opacity .8s ease; }
+body.porte-passage .ui { opacity: 0; pointer-events: none; }
+body.porte-passage .ui a, body.porte-passage .ui button { pointer-events: none; }
+
+/* ---------- La salle : une table en bois sombre, des cartes postales posées dessus ---------- */
+.salle {
+  position: fixed; inset: 0; z-index: 30; overflow: hidden;
+  background:
+    radial-gradient(ellipse 55% 50% at 50% 42%, rgba(var(--salle-lumiere), .16), transparent 75%),   /* la lampe au-dessus */
+    radial-gradient(circle, rgba(var(--salle-lumiere), .05) 1px, transparent 1.4px) 0 0 / 5px 5px,      /* trame */
+    repeating-linear-gradient(92deg, rgba(0,0,0,.18) 0 1px, transparent 1px 38px, rgba(255,255,255,.015) 38px 39px, transparent 39px 140px),
+    var(--salle-mur);
+  color: var(--salle-texte); font-family: var(--f-mono);
+  opacity: 0; visibility: hidden;
+}
+.salle.visible { visibility: visible; }
+.salle::after {                               /* vignette : les coins restent dans l'ombre */
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 45%, rgba(0,0,0,.6) 100%);
+}
+.salle-table { position: absolute; inset: 0; z-index: 2; }
+.salle-mot { position: absolute; z-index: 0; left: 50%; top: 50%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; opacity: .5; }
+.salle-mot p { font-size: 11px; text-transform: uppercase; letter-spacing: .16em; opacity: .7; }
+.salle-mot h2 { font-family: var(--f-serif); font-style: italic; font-weight: 400; font-size: clamp(44px, 7vw, 84px); line-height: .95; margin-top: 12px; }
+
+.carte {
+  position: absolute; left: 0; top: 0; aspect-ratio: 3 / 2;
+  touch-action: none; cursor: grab; perspective: 1200px;
+}
+.carte.tenue { cursor: grabbing; }
+.carte-face, .carte-dos {
+  position: absolute; inset: 0; backface-visibility: hidden;
+  border: 7px solid #f3ecdf;                  /* bord blanc de carte postale */
+  box-shadow: 0 2px 3px rgba(0,0,0,.45), 0 14px 26px -8px rgba(0,0,0,.6);
+  transition: transform .7s cubic-bezier(.4,.1,.2,1), box-shadow .25s ease, opacity .5s ease, scale .25s ease;
+  /* arrivée : la carte tombe sur la table */
+  opacity: 0; scale: 1.25;
+}
+.carte.posee .carte-face, .carte.posee .carte-dos { opacity: 1; scale: 1; transition-delay: inherit; }
+.carte.tenue .carte-face, .carte.tenue .carte-dos { scale: 1.05; box-shadow: 0 4px 6px rgba(0,0,0,.35), 0 34px 44px -10px rgba(0,0,0,.65); transition-delay: 0s; }
+.carte-face {
+  overflow: hidden; display: grid; place-items: center;
+  background:
+    radial-gradient(circle, rgba(0,0,0,.25) 1px, transparent 1.4px) 0 0 / 4px 4px,
+    #8f877a;
+  color: rgba(22,22,22,.55); font-size: 11px; letter-spacing: .1em;
+}
+.carte-face img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.25); pointer-events: none; }
+.carte-dos {
+  transform: rotateY(180deg);
+  background: #f3ecdf; color: #2a2620; padding: 10% 8%;
+  display: grid; grid-template-columns: 1fr 34%; grid-template-rows: auto 1fr auto; gap: 4px 10%;
+}
+.carte-dos .mot { grid-column: 1; grid-row: 1 / 3; font-family: var(--f-serif); font-style: italic; font-size: clamp(16px, 1.6vw, 22px); line-height: 1.15; }
+.carte-dos .quand { grid-column: 1; grid-row: 3; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
+.carte-dos .timbre {
+  grid-column: 2; grid-row: 1; justify-self: end; width: 64px; aspect-ratio: 4 / 5; padding: 6px;
+  display: grid; place-items: center; text-align: center; font-size: 8px; letter-spacing: .08em; text-transform: uppercase; line-height: 1.3;
+  border: 2px dashed #2a2620; outline: 1px solid #2a2620; outline-offset: -7px;
+}
+.carte-dos .lignes { grid-column: 2; grid-row: 2 / 4; border-left: 1px solid rgba(42,38,32,.3);
+  background: repeating-linear-gradient(transparent 0 22px, rgba(42,38,32,.3) 22px 23px); }
+.carte.retournee .carte-face { transform: rotateY(-180deg); }
+.carte.retournee .carte-dos { transform: rotateY(0deg); }
+
+.salle-sortir {
+  position: absolute; z-index: 5;
+  top: max(var(--gut), env(safe-area-inset-top, 0px)); left: max(var(--gut), env(safe-area-inset-left, 0px));
+  font: inherit; color: inherit; cursor: pointer; background: rgba(23,18,14,.7);
+  border: 1px solid rgba(var(--salle-lumiere), .45); border-radius: 99px;
+  padding: .7em 1.3em; text-transform: uppercase; letter-spacing: .12em; font-size: 11px;
+}
+.salle-sortir:hover { background: rgba(var(--salle-lumiere), .15); }
+.salle-aide {
+  position: absolute; z-index: 5; left: 0; right: 0; bottom: max(var(--gut), env(safe-area-inset-bottom, 0px));
+  text-align: center; font-size: 10px; text-transform: uppercase; letter-spacing: .18em; opacity: .5;
+  transition: opacity 1s ease; pointer-events: none;
+}
+.salle-aide.cache { opacity: 0; }
+
+@media (max-width: 720px) {
+  .porte { width: 200px; }
+  .porte-cadre { border-radius: 100px 100px 0 0; padding: 13px 13px 0; }
+  .porte-baie { border-radius: 87px 87px 0 0; }
+}

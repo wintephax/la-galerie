@@ -1,0 +1,8 @@
+En t'inspirant de la planche de surf jointe (même style vintage, résine bleu-vert usée, rails crème avec un filet), fais-moi une nouvelle image de planche :
+
+- vue de dessus, parfaitement de face, sans perspective, planche verticale avec le nez en haut, symétrique gauche / droite ;
+- SANS latte (pas de ligne au milieu), sans logo, sans texte, sans dérive visible ;
+- fond transparent (PNG), sans ombre portée, la planche occupe toute la hauteur de l'image ;
+- image très allongée (environ 1024 × 3584 px) : une planche longue type longboard, avec un long milieu aux bords bien parallèles et droits (au moins un tiers de la longueur) ;
+- usure et rayures fines réparties partout de façon régulière, mais pas de gros éclat, de tache ou de reflet très visible au milieu de la planche ;
+- lumière douce et uniforme, couleur moyenne à foncée sur toute la surface, pour qu'un texte crème posé dessus reste bien lisible.

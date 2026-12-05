@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>La Galerie · Restaurant · Montalivet</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta name="description" content="La Galerie, restaurant à Montalivet. Carte, horaires, réservation.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Shrikhand&family=JetBrains+Mono:wght@400;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="porte.css">
+  <link rel="stylesheet" href="planche.css">
+</head>
+<body class="bw">
+
+  <!-- ============ UI FIXE ============ -->
+  <header class="ui ui-top">
+    <a class="logo" href="#" data-goto="carte">LA GALERIE</a>
+    <nav class="nav">
+      <a href="#" data-goto="carte">Carte</a>
+      <a href="#" data-goto="horaires">Horaires</a>
+      <a href="#" data-goto="acces">Accès</a>
+    </nav>
+    <span class="coords"><button class="mode" id="mode" type="button" title="Essayer un moment : auto, aube, jour, couchant, nuit">auto</button> X <b id="cx">0000</b> · Y <b id="cy">0000</b></span>
+  </header>
+
+
+  <!-- ============ TOILE INFINIE : c'est tout le site ============
+       Chaque objet est placé sur une "tuile" de 2800 × 2200 px (data-x / data-y).
+       La tuile se répète à l'infini en X et en Y : ni début ni fin.
+       data-r = rotation (deg) · data-s = profondeur (1 = tout bouge ensemble ; 0.9 / 1.1 = légère parallaxe)
+       Pour mettre une vraie photo : remplacer <div class="ph">…</div> par <img src="img/xxx.webp" alt="…">
+  -->
+  <main class="viewport" id="viewport">
+    <div class="stage" id="stage">
+      <!-- ===== BLOCS DE CONTENU (ils font partie de la toile, comme les photos) ===== -->
+
+      <!-- La carte, sur une planche de surf : c'est le bloc sur lequel on arrive.
+           Le menu se modifie dans carte.js (le texte est posé par planche.js).
+           data-fixe : la planche n'existe qu'une fois (elle ne se répète pas avec la toile) ; en descendant on la longe jusqu'au bout.
+           Changer de planche : voir le haut de planche.js (outils/planche-milieu.py fabrique le morceau du milieu). -->
+      <article class="it planche" data-id="carte" data-fixe data-img="img/planche.webp" data-milieu="img/planche-milieu.webp" data-nez="45.640" data-queue="54.360" data-haut=".53" data-bas=".48" data-x="960" data-y="560" data-r="0" data-s="1">
+        <div class="planche-texte"></div>
+      </article>
+
+      <!-- Horaires -->
+      <article class="it arch small" data-id="horaires" data-x="200" data-y="1250" data-r="0" data-s="1">
+        <div class="arch-in">
+          <h2>Horaires</h2>
+          <p class="sub">Saison · avril → octobre</p>
+          <p class="when">Lundi → Jeudi</p>
+          <p class="big">12h–14h30 · 19h–22h30</p>
+          <p class="when">Vendredi → Dimanche</p>
+          <p class="big">12h–15h · 19h–23h</p>
+        </div>
+      </article>
+
+      <!-- Accès -->
+      <article class="it arch small" data-id="acces" data-x="2150" data-y="1300" data-r="0" data-s="1">
+        <div class="arch-in">
+          <h2>Accès</h2>
+          <p class="sub">Face à l'océan</p>
+          <p class="big">Front de mer<br>33930 Vendays-Montalivet</p>
+          <p class="when">Instagram · Email</p>
+        </div>
+      </article>
+
+      <!-- Logotype -->
+      <div class="it wordmark" data-id="logo" data-x="1850" data-y="150" data-r="-3" data-s="1">LA<br>GALERIE</div>
+      <p class="it tag" data-x="600" data-y="300" data-r="-6" data-s="1">Contenu d'exemple</p>
+
+      <!-- La porte ancienne : un clic l'ouvre et on entre dans la salle (porte.js).
+           Vrai asset : ajouter data-img="img/porte.webp" (photo de face, détourée). -->
+      <article class="it porte" data-id="porte" data-x="1700" data-y="480" data-r="0" data-s="1">
+        <button class="porte-cadre" type="button" aria-label="Pousser la porte et entrer dans la galerie">
+          <span class="porte-baie"><span class="porte-fond"></span><span class="porte-battant g"></span><span class="porte-battant d"></span></span>
+        </button>
+        <p class="porte-cartel">Pousser la porte</p>
+      </article>
+
+      <!-- ===== PHOTOS / OBJETS ===== -->
+      <figure class="it obj" data-x="2292" data-y="1754" data-r="12" data-s="1" style="--w:220px"><div class="ph">PHOTO 01<br>assiette</div></figure>
+      <figure class="it obj" data-x="1242" data-y="290" data-r="-8" data-s="1" style="--w:220px"><div class="ph">PHOTO 02<br>salle</div></figure>
+      <figure class="it obj" data-x="1855" data-y="1339" data-r="-5" data-s="1" style="--w:220px"><div class="ph">PHOTO 03<br>verre</div></figure>
+      <figure class="it obj" data-x="258" data-y="121" data-r="-12" data-s="1" style="--w:250px"><div class="ph round">PHOTO 04<br>poisson</div></figure>
+      <figure class="it obj" data-x="2456" data-y="61" data-r="12" data-s="1" style="--w:180px"><div class="ph">PHOTO 05<br>plage</div></figure>
+      <figure class="it obj" data-x="800" data-y="1063" data-r="-3" data-s="1" style="--w:250px"><div class="ph">PHOTO 06<br>dessert</div></figure>
+      <figure class="it obj" data-x="2100" data-y="591" data-r="-12" data-s="1" style="--w:180px"><div class="ph round">PHOTO 07<br>terrasse</div></figure>
+      <figure class="it obj" data-x="1640" data-y="220" data-r="3" data-s="1" style="--w:160px"><div class="ph">PHOTO 08<br>bouteille</div></figure>
+      <figure class="it obj" data-x="2" data-y="437" data-r="-3" data-s="1" style="--w:160px"><div class="ph">PHOTO 09<br>coquillage</div></figure>
+      <figure class="it obj" data-x="551" data-y="504" data-r="-8" data-s="1" style="--w:160px"><div class="ph round">PHOTO 10<br>chef</div></figure>
+      <figure class="it obj" data-x="1105" data-y="1770" data-r="3" data-s="1" style="--w:160px"><div class="ph">PHOTO 11<br>huîtres</div></figure>
+      <figure class="it obj" data-x="863" data-y="383" data-r="8" data-s="1" style="--w:160px"><div class="ph">PHOTO 12<br>citron</div></figure>
+      <figure class="it obj" data-x="1347" data-y="1700" data-r="3" data-s="1" style="--w:250px"><div class="ph">PHOTO 13<br>parasol</div></figure>
+      <figure class="it obj" data-x="555" data-y="1774" data-r="8" data-s="1" style="--w:250px"><div class="ph round">PHOTO 14<br>couverts</div></figure>
+      <figure class="it obj" data-x="2500" data-y="510" data-r="-3" data-s="1" style="--w:180px"><div class="ph round">PHOTO 15<br>pain</div></figure>
+      <figure class="it obj" data-x="869" data-y="1878" data-r="-3" data-s="1" style="--w:200px"><div class="ph">PHOTO 16<br>vin</div></figure>
+      <figure class="it obj" data-x="377" data-y="741" data-r="-5" data-s="1" style="--w:180px"><div class="ph">PHOTO 17<br>bouée</div></figure>
+      <figure class="it obj" data-x="1944" data-y="1864" data-r="5" data-s="1" style="--w:160px"><div class="ph">PHOTO 18<br>crevettes</div></figure>
+      <figure class="it obj" data-x="182" data-y="1843" data-r="-5" data-s="1" style="--w:280px"><div class="ph">PHOTO 19<br>glace</div></figure>
+      <figure class="it obj" data-x="1708" data-y="1933" data-r="-12" data-s="1" style="--w:160px"><div class="ph">PHOTO 20<br>phare</div></figure>
+      <figure class="it obj" data-x="1810" data-y="1020" data-r="-3" data-s="1" style="--w:200px"><div class="ph">PHOTO 21<br>chaise</div></figure>
+      <figure class="it obj" data-x="877" data-y="787" data-r="-3" data-s="1" style="--w:180px"><div class="ph">PHOTO 22<br>sel</div></figure>
+    </div>
+  </main>
+
+  <script src="becasseaux.js"></script>
+  <script src="maree.js"></script>
+  <script src="crustaces.js"></script>
+  <script src="nuit.js"></script>
+  <script src="porte.js"></script>
+  <!-- La carte d'exemple (carte.js), puis le contenu publié par le back-office (/contenu, servi par le serveur) qui la remplace -->
+  <script src="carte.js"></script>
+  <script src="/contenu"></script>
+  <script src="toile-contenu.js"></script>
+  <script src="planche.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

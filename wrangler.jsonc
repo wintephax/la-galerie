@@ -1,0 +1,17 @@
+// Réglages Cloudflare du site La Galerie (Worker + fichiers du site + stockage KV)
+{
+  "name": "la-galerie",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // ces adresses passent par le serveur (src/index.js) ; tout le reste est servi directement
+    "run_worker_first": ["/contenu", "/api/*", "/media/*"]
+  },
+  "kv_namespaces": [
+    // pas d'id : Cloudflare crée l'espace de stockage tout seul au premier déploiement
+    { "binding": "LAGALERIE" }
+  ],
+  "observability": { "enabled": true }
+}

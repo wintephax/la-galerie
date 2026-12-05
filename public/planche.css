@@ -1,0 +1,77 @@
+/* =========================================================
+   LA GALERIE — la carte sur la planche de surf (planche.js, carte.js)
+   ========================================================= */
+.planche {
+  --pl-w: min(700px, 96vw);         /* largeur de la planche */
+  --pl-rn: 1.1; --pl-rq: 1.1;       /* hauteur nez / queue rapportée à la largeur (calculé par planche.js) */
+  --pl-haut: .63; --pl-bas: .8;
+  --pl-encre: #f6ead0; --pl-accent: #ffc173;   /* couleurs du texte peint sur la planche bleu-vert */
+  width: var(--pl-w); z-index: 3;
+  min-height: calc(var(--pl-w) * (var(--pl-rn) + var(--pl-rq)) + 40px);
+  filter: drop-shadow(0 26px 22px rgba(22,32,46,.28));
+}
+.planche-fond { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+.planche-fond i { position: absolute; left: 0; width: 100%; background-repeat: no-repeat; }
+.planche-texte {
+  position: relative;
+  padding: calc(var(--pl-w) * var(--pl-rn) * var(--pl-haut)) calc(var(--pl-w) * .14)
+           calc(var(--pl-w) * var(--pl-rq) * var(--pl-bas));
+  color: var(--pl-encre); text-align: center;
+  text-shadow: 0 1px 0 rgba(0,40,45,.35), 0 0 14px rgba(0,40,45,.25);   /* peinture posée sur la résine */
+}
+.planche h2 {
+  font-family: "Shrikhand", var(--f-serif); font-weight: 400;
+  font-size: calc(var(--pl-w) * .135); line-height: 1; letter-spacing: .01em;
+  transform: rotate(-4deg);
+}
+.planche .pl-sous {
+  font-family: var(--f-mono); font-size: max(12px, calc(var(--pl-w) * .024)); text-transform: uppercase; letter-spacing: .12em;
+  margin: 14px 0 6px;
+}
+.planche .pl-rub { margin-top: calc(var(--pl-w) * .085); }
+.planche h3 {
+  font-family: "Shrikhand", var(--f-serif); font-weight: 400; color: var(--pl-accent);
+  font-size: calc(var(--pl-w) * .062); line-height: 1.05;
+  text-align: left; width: calc(var(--pl-w) * .34);   /* titres à gauche de la latte du milieu */
+}
+.planche .pl-note { text-align: left; width: calc(var(--pl-w) * .34); font-family: var(--f-serif); font-style: italic; font-size: max(16px, calc(var(--pl-w) * .036)); margin-top: 2px; }
+.planche .pl-plat {
+  /* deux colonnes de part et d'autre de la latte du milieu : le plat à gauche, le prix à droite */
+  --g: calc(var(--pl-w) * .05);
+  display: grid; grid-template-columns: calc(var(--pl-w) * .36 - var(--g) / 2) 1fr; column-gap: var(--g); align-items: baseline;
+  text-align: left; margin-top: calc(var(--pl-w) * .022);
+  font-family: var(--f-serif); font-size: max(18px, calc(var(--pl-w) * .04)); line-height: 1.12;
+}
+.planche .pl-ligne { display: flex; align-items: baseline; gap: .35em; }
+.planche .pl-nom { flex: 0 1 auto; min-width: 0; }
+.planche .pl-pts { flex: 1 0 .8em; border-bottom: 2px dotted currentColor; opacity: .45; transform: translateY(-.25em); }
+.planche .pl-g { min-width: 0; }
+.planche .pl-plat b { font-family: var(--f-display); font-weight: 400; letter-spacing: .02em; white-space: nowrap; }
+.planche .pl-plat small {
+  display: block; font-family: var(--f-mono); font-size: max(12px, calc(var(--pl-w) * .021));
+  line-height: 1.4; opacity: .78; margin-top: 4px;
+}
+.planche .pl-cta {
+  display: inline-block; margin-top: calc(var(--pl-w) * .1);
+  background: var(--pl-encre); color: #0d5a5f; text-shadow: none;
+  font-family: "Shrikhand", var(--f-serif); font-size: calc(var(--pl-w) * .065);
+  padding: .15em .9em .25em; border-radius: 99px; transform: rotate(-3deg);
+  cursor: pointer;
+}
+.planche .pl-cta:hover { background: var(--pl-accent); }
+.planche .pl-tel { font-family: var(--f-display); font-size: calc(var(--pl-w) * .05); margin-top: 12px; letter-spacing: .04em; }
+.planche .pl-pied { font-family: var(--f-mono); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; opacity: .6; margin-top: 10px; }
+
+/* Les objets de la toile qui passent sous la planche s'effacent (main.js pose .sous-planche) */
+.it { transition: opacity .35s ease; }
+.it.sous-planche { opacity: 0; pointer-events: none; }
+
+/* La nuit, la planche reste claire mais un peu moins éclatante */
+.night .planche { filter: brightness(.86) drop-shadow(0 26px 22px rgba(0,0,0,.45)); }
+
+/* Téléphone : la planche prend presque tout l'écran, on rapproche le texte des bords pour garder de la place */
+@media (max-width: 600px) {
+  .planche-texte { padding-left: calc(var(--pl-w) * .11); padding-right: calc(var(--pl-w) * .11); }
+  .planche .pl-plat { grid-template-columns: calc(var(--pl-w) * .39 - var(--g) / 2) 1fr; }
+  .planche h3, .planche .pl-note { width: calc(var(--pl-w) * .37); }
+}
