@@ -26,6 +26,13 @@
     ? window.Becasseaux.init({ host: viewport, stage, obstacles: () => obstacles, water: () => tide && tide.water(), shadow: () => nuit && nuit.shadow }) : null;
   // La marée (maree.js) : l'océan est à l'ouest, ou là où la boussole du téléphone le place.
   const tide = !reduced && window.Maree ? window.Maree.init({ host: viewport }) : null;
+  // Le petit surfeur (surfeur.js) : il fait la sieste au bord de l'eau et part surfer quand on avance vers l'océan.
+  const surfer = tide && window.Surfeur ? window.Surfeur.init({
+    host: viewport, shore: () => tide.shore,
+    libre(x, y, r) {   // ce coin de l'écran est-il sur du sable nu ? (mêmes rectangles que les bécasseaux)
+      return !obstacles.rects.some(o => Math.abs(mod(x + cur.x - o.cx + W / 2, W) - W / 2) < o.hw + r && Math.abs(mod(y + cur.y - o.cy + H / 2, H) - H / 2) < o.hh + r);
+    },
+  }) : null;
   // La nuit (crustaces.js) : crabes et bernard-l'ermite remplacent les bécasseaux.
   const crabs = !reduced && window.Crustaces
     ? window.Crustaces.init({ host: viewport, obstacles: () => obstacles, water: () => tide && tide.water() }) : null;
@@ -37,7 +44,7 @@
       if (birds) birds.active = !night;
       if (crabs) crabs.active = night;
     },
-    onLight() { for (const fx of [birds, tide, crabs]) if (fx) fx.restyle(); },
+    onLight() { for (const fx of [birds, tide, crabs, surfer]) if (fx) fx.restyle(); },
   }) : null;
   const modeBtn = document.getElementById('mode');
   if (modeBtn && nuit) modeBtn.addEventListener('click', () => {
@@ -214,6 +221,7 @@
     }
 
     if (tide) tide.update(cur.x, cur.y, now);
+    if (surfer) surfer.update(now);
     if (nuit) nuit.update(now);
     if (birds) birds.update(cur.x, cur.y, zoom, now);
     if (crabs) crabs.update(cur.x, cur.y, zoom, now);

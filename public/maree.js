@@ -242,6 +242,10 @@
       restyle() { readColors(); patterns = [1.3, 2.5, 3.7, 4.9].map(makePattern); dirty = true; },
       /** Demi-plan mouillé, en pixels écran : un point p est dans l'eau si (p - centre)·(x, y) > d. */
       water() { return { x: sea.x, y: sea.y, d: d - 0.55 * o.swash - 26 }; },
+      /** Pour le surfeur (surfeur.js) : repère du rivage. (x, y) = direction du large, ang = son angle,
+          d = ligne d'eau moyenne et s = bord de la vague (distances depuis le centre de l'écran),
+          v = défilement le long du rivage, reach = du centre au bord de l'écran vers le large. */
+      get shore() { return cam ? { x: sea.x, y: sea.y, ang, d, s: d + swashNow, v: shoreV, reach: reach() } : null; },
       get compass() { return hasCompass; },
       /** Cap du téléphone en degrés (0 = le haut de l'écran pointe au nord), lissé. 0 sans boussole. */
       get heading() { return o.bearing - 90 - ang * 180 / Math.PI; },
