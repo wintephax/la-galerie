@@ -78,7 +78,7 @@
     addEventListener('deviceorientation', onTilt);
     function onKey(e) {
       const k = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-      if (!k || st !== 'ride') return;
+      if (!k || st !== 'ride' || !aLEcran(40)) return;   // hors champ, les flèches font défiler la toile comme d'habitude
       e.preventDefault(); e.stopImmediatePropagation();     // pendant le surf, ces flèches ne font pas défiler la toile
       touche = e.type === 'keydown' ? k : (touche === k ? 0 : touche);
     }
@@ -117,6 +117,7 @@
     const parts = [], trail = [];
 
     const set = s => { st = s; t = 0; };
+    const aLEcran = marge => { if (!sh || G == null) return false; const m = ecran(man.du, man.dv); return m.x > -marge && m.x < vw + marge && m.y > -marge && m.y < vh + marge; };
     const halfShore = () => (Math.abs(sh.x) * vh + Math.abs(sh.y) * vw) / 2;   // demi-longueur de rivage visible
     function ecran(du, dv) {
       const u = sh.d + du, v = G - sh.v + dv;
@@ -400,6 +401,8 @@
         else pousse = 0;
       }
       neuf = false;
+      // On a longé la plage pendant sa session et il est sorti du champ : la session s'arrête, il retourne à sa sieste.
+      if (st !== 'lie' && st !== 'rest' && !aLEcran(320)) { set('rest'); parts.length = trail.length = 0; touche = 0; }
       step(dt);
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       draw();
