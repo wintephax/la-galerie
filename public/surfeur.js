@@ -1,0 +1,428 @@
+/* =========================================================
+   LA GALERIE — le petit surfeur (module autonome, zéro dépendance)
+
+   Un bonhomme en bâtons fait la sieste sur sa serviette, juste au-dessus
+   de la ligne d'eau. Quand le visiteur continue d'avancer vers l'océan,
+   il se lève, attrape sa planche, court, la lance sur l'eau façon
+   skimboard, saute dessus et surfe le long du rivage.
+   Pendant qu'il surfe, c'est un mini-jeu d'équilibre :
+   - sur téléphone, on penche l'appareil à gauche / à droite ;
+   - au clavier, flèches gauche / droite ;
+   - sans capteur, on pose le doigt à gauche ou à droite du bonhomme.
+   S'il penche trop, plouf : il ressort, retourne à sa serviette et
+   recommence un peu plus tard. Le meilleur temps est gardé sur l'appareil.
+
+   Branchement (voir main.js) :
+     const surfer = Surfeur.init({ host: viewport, shore: () => tide.shore });
+     surfer.update(now);      // une fois par image, après tide.update()
+   ========================================================= */
+(function () {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+  const DEFAULTS = {
+    shore: null,        // () => tide.shore (maree.js)
+    libre: null,        // (x, y, rayon) => true si ce coin de l'écran n'est sur aucun bloc ni photo
+    seuil: 0.5,         // il part quand la ligne d'eau est à moins de seuil × (centre → bord de l'écran)
+    serviette: 135,     // distance de la serviette à la ligne d'eau moyenne (px)
+    repos: 5,           // secondes de sieste entre deux sessions
+    difficulte: 1,      // 0.6 = tranquille, 1.5 = sportif
+    penche: 18,         // degrés d'inclinaison du téléphone pour l'effort maximum
+    planche: '#2f918d', // couleur de la planche (le bleu-vert de la planche du menu)
+    rayures: '#d8492c', // rayures de la serviette
+    cle: 'lg-surf-record',
+  };
+
+  function init(options) {
+    const o = Object.assign({}, DEFAULTS, options || {});
+    const host = o.host || document.body;
+
+    const cv = document.createElement('canvas');
+    cv.className = 'surfeur';
+    cv.setAttribute('aria-hidden', 'true');
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block;';
+    host.appendChild(cv);
+    const g = cv.getContext('2d');
+
+    let vw = 0, vh = 0, dpr = 1;
+    function resize() {
+      vw = host.clientWidth || innerWidth; vh = host.clientHeight || innerHeight;
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr);
+    }
+    addEventListener('resize', resize);
+    resize();
+
+    let ink, paper, line;
+    function readColors() {
+      const css = getComputedStyle(host), v = n => css.getPropertyValue(n).trim();
+      ink = v('--fx-mark') || v('--ink') || '#16202e';      // le trait du bonhomme (clair la nuit)
+      line = v('--fx-line') || v('--ink') || '#16202e';     // contours des objets
+      paper = v('--sea-foam') || v('--paper') || '#fbf7ef';
+    }
+    readColors();
+
+    // ---- Commandes d'équilibre ----
+    let gamma = null, neutre = 0, hasTilt = false, touche = 0, doigt = null, forced = null, auto = false;
+    function onTilt(e) {
+      if (e.gamma == null || e.beta == null) return;
+      const a = (screen.orientation && screen.orientation.angle) || 0;
+      gamma = a === 90 ? e.beta : a === 270 || a === -90 ? -e.beta : e.gamma;   // penché vers la droite de l'écran = positif
+      hasTilt = true;
+    }
+    // (sur iPhone, c'est maree.js qui demande l'autorisation des capteurs au premier toucher)
+    addEventListener('deviceorientation', onTilt);
+    function onKey(e) {
+      const k = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+      if (!k || st !== 'ride') return;
+      e.preventDefault(); e.stopImmediatePropagation();     // pendant le surf, ces flèches ne font pas défiler la toile
+      touche = e.type === 'keydown' ? k : (touche === k ? 0 : touche);
+    }
+    addEventListener('keydown', onKey, true);
+    addEventListener('keyup', onKey, true);
+    const onDown = e => { doigt = { x: e.clientX, y: e.clientY }; };
+    const onMove = e => { if (doigt) doigt = { x: e.clientX, y: e.clientY }; };
+    const onUp = () => { doigt = null; };
+    host.addEventListener('pointerdown', onDown);
+    host.addEventListener('pointermove', onMove);
+    addEventListener('pointerup', onUp);
+    addEventListener('pointercancel', onUp);
+
+    function commande() {
+      if (forced != null) return forced;
+      if (auto) return clamp(-(theta * 3.5 + omega * 1.3), -1, 1);
+      let c = touche;
+      if (hasTilt && gamma != null) c += clamp((gamma - neutre) / o.penche, -1, 1);
+      else if (doigt && !touche) { const dx = doigt.x - ecran(man.du, man.dv).x; if (Math.abs(dx) > 14) c += Math.sign(dx); }
+      return clamp(c, -1, 1);
+    }
+
+    // ---- État ----
+    // Repère du rivage : du = distance à la ligne d'eau moyenne (positif = vers le large),
+    // dv = le long du rivage, à partir de la serviette.
+    const TU = -o.serviette, BV = 30;            // serviette, et planche posée à côté
+    let st = 'lie', t = 0, last = 0, clock = 0;
+    let pousse = 0, neuf = false;
+    let G = null;                                // où est la serviette le long du rivage (repère du sol)
+    let sh = null, face = 1;
+    const man = { du: TU, dv: 0 };
+    const board = { du: TU, dv: BV, vu: 0, rot: 0, held: false };
+    let theta = 0, omega = 0, rideT = 0, ph1 = 0, ph2 = 0, dv0 = 0, du0 = 0, jump = null, lastScore = 0, fallDir = 1;
+    let record = 0, newRecord = false, rides = 0;
+    try { record = parseFloat(localStorage.getItem(o.cle)) || 0; } catch (_) {}
+    const parts = [], trail = [];
+
+    const set = s => { st = s; t = 0; };
+    const halfShore = () => (Math.abs(sh.x) * vh + Math.abs(sh.y) * vw) / 2;   // demi-longueur de rivage visible
+    function ecran(du, dv) {
+      const u = sh.d + du, v = G - sh.v + dv;
+      return { x: vw / 2 + u * sh.x - v * sh.y, y: vh / 2 + u * sh.y + v * sh.x };
+    }
+    function spray(du, dv, n, force) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * TAU, s = (20 + Math.random() * 60) * force;
+        parts.push({ du, dv, vu: Math.cos(a) * s, vv: Math.sin(a) * s, z: 0, vz: (60 + Math.random() * 110) * force, r: 1.5 + Math.random() * 2.5, life: 1 });
+      }
+    }
+
+    function step(dt) {
+      t += dt;
+      const eau = sh.s - sh.d;                   // où est le bord de la vague par rapport à la ligne moyenne
+      if (Math.abs(sh.x) > 0.25 && st !== 'ride' && st !== 'back') face = Math.sign(sh.x);
+
+      if (st === 'lie') {
+        man.du = TU; man.dv = 0; board.du = TU; board.dv = BV; board.held = false; board.rot = 0;
+        if (sh.d < sh.reach * o.seuil) set('up');
+      } else if (st === 'up') {
+        if (t > 0.6) set('grab');
+      } else if (st === 'grab') {
+        man.dv = lerp(0, BV - 9, smooth(t / 0.35));
+        if (t > 0.35) { board.held = true; set('run'); }
+      } else if (st === 'run') {
+        man.du += Math.min(250, 110 + t * 420) * dt;
+        man.dv = lerp(man.dv, 12, dt * 3);
+        if (man.du > eau - 16) {                 // au bord de l'eau : il lance la planche devant lui
+          board.held = false; board.du = man.du + 18; board.dv = man.dv; board.vu = 400; set('throw');
+        }
+      } else if (st === 'throw') {
+        man.du += 250 * dt;
+        if (Math.random() < dt * 30) spray(man.du, man.dv, 1, 0.5);
+        if (t > 0.26) { jump = { du: man.du, dv: man.dv }; set('jump'); }
+      } else if (st === 'jump') {
+        const k = smooth(t / 0.36);
+        man.du = lerp(jump.du, board.du, k); man.dv = lerp(jump.dv, board.dv, k);
+        if (t > 0.36) {
+          spray(board.du, board.dv, 14, 0.8);
+          theta = 0; omega = 0; rideT = 0; rides++; newRecord = false;
+          ph1 = Math.random() * TAU; ph2 = Math.random() * TAU;
+          dv0 = board.dv; du0 = board.du; neutre = gamma || 0; touche = 0; trail.length = 0;
+          set('ride');
+        }
+      } else if (st === 'ride') {
+        rideT += dt;
+        // il file le long du rivage en dessinant de grandes courbes
+        const A = Math.min(halfShore() * 0.42, 260), k = smooth(rideT / 1.4);
+        const du = lerp(du0, 62 + 26 * Math.sin(rideT * 0.9), k);
+        const dv = dv0 + A * Math.sin(rideT * TAU / 11) * k;
+        const a = ecran(man.du, man.dv), b = ecran(du, dv);
+        if (Math.abs(b.x - a.x) > 0.4) face = Math.sign(b.x - a.x);
+        board.rot = Math.atan2(b.y - a.y, b.x - a.x);
+        man.du = board.du = du; man.dv = board.dv = dv;
+        // équilibre : un pendule à l'envers, bousculé par les vagues, rattrapé par le joueur
+        const D = o.difficulte;
+        const kick = Math.min(1, rideT / 2.5) * (0.45 + 0.08 * rideT) * D * (Math.sin(rideT * 1.7 + ph1) + 0.7 * Math.sin(rideT * 3.1 + ph2));
+        const acc = Math.min(13, 2.2 + 0.25 * rideT) * D * theta + kick + 9 * commande() - 1.3 * omega;
+        omega += acc * dt; theta += omega * dt;
+        if (Math.random() < dt * 45) spray(du, dv, 1, 0.45);
+        trail.push({ du, dv, life: 1 });
+        if (Math.abs(theta) >= 1) {
+          lastScore = rideT; fallDir = Math.sign(theta) || 1;
+          if (rideT > record) { record = rideT; newRecord = rides > 1 || rideT > 3; try { localStorage.setItem(o.cle, record.toFixed(1)); } catch (_) {} }
+          board.vu = 60; set('fall');
+        }
+      } else if (st === 'fall') {
+        if (t - dt < 0.3 && t >= 0.3) spray(man.du, man.dv, 30, 1.3);
+        board.du += board.vu * dt; board.vu *= Math.pow(0.1, dt); board.rot += 5 * dt * Math.max(0, 1 - t);
+        if (t > 1.5) { board.held = true; set('back'); }
+      } else if (st === 'back') {
+        // il ressort de l'eau, la planche sous le bras, et remonte jusqu'à sa serviette
+        const tu = TU, tv = BV - 9, du = tu - man.du, dv = tv - man.dv, dist = Math.hypot(du, dv);
+        const pas = (man.du > eau ? 85 : 150) * dt;
+        if (dist <= pas) { man.du = tu; man.dv = tv; board.held = false; board.du = TU; board.dv = BV; board.rot = 0; set('down'); }
+        else {
+          man.du += du / dist * pas; man.dv += dv / dist * pas;
+          const sx = (du * sh.x - dv * sh.y);
+          if (Math.abs(sx) > dist * 0.25) face = Math.sign(sx);
+          if (man.du > eau && Math.random() < dt * 14) spray(man.du, man.dv, 1, 0.35);
+        }
+      } else if (st === 'down') {
+        man.dv = lerp(BV - 9, 0, smooth(t / 0.4));
+        if (t > 0.9) set('rest');
+      } else if (st === 'rest') {
+        man.du = TU; man.dv = 0;
+        if (t > o.repos) set('lie');
+      }
+      if (st === 'throw' || st === 'jump') { board.du += board.vu * dt; board.vu *= Math.pow(0.02, dt); }
+
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i];
+        p.du += p.vu * dt; p.dv += p.vv * dt; p.z += p.vz * dt; p.vz -= 420 * dt; p.life -= dt * 1.6;
+        if (p.life <= 0 || p.z < 0) parts.splice(i, 1);
+      }
+      for (let i = trail.length - 1; i >= 0; i--) { trail[i].life -= dt * 0.9; if (trail[i].life <= 0) trail.splice(i, 1); }
+    }
+
+    // ---- Dessin ----
+    function drawBoard(x, y, rot, k) {
+      g.save(); g.translate(x, y); g.rotate(rot); g.scale(k || 1, k || 1);
+      g.beginPath(); g.ellipse(0, 0, 21, 6.5, 0, 0, TAU);
+      g.fillStyle = o.planche; g.fill();
+      g.lineWidth = 1.6; g.strokeStyle = line; g.stroke();
+      g.beginPath(); g.moveTo(-15, 0); g.lineTo(15, 0); g.lineWidth = 1; g.strokeStyle = paper; g.globalAlpha = 0.7; g.stroke();
+      g.restore();
+    }
+    function seg() { g.beginPath(); g.moveTo(arguments[0], arguments[1]); for (let i = 2; i < arguments.length; i += 2) g.lineTo(arguments[i], arguments[i + 1]); g.stroke(); }
+
+    // Bonhomme debout, vu de côté. p = { lean, run (phase), crouch 0..1, arms: 'run' | 'carry' | 'balance' | 'up', wide }
+    function drawMan(x, y, p) {
+      g.save(); g.translate(x, y); g.rotate(p.lean || 0); g.scale(face, 1);
+      const c = p.crouch || 0, hipY = -19 + c * 7, shY = hipY - 15 + c * 3, hx = c * 2;
+      g.strokeStyle = ink; g.fillStyle = ink; g.lineWidth = 3.2; g.lineCap = 'round'; g.lineJoin = 'round';
+      // jambes
+      if (p.run != null) {
+        for (const s of [0, Math.PI]) {
+          const a = Math.sin(p.run + s) * 0.85, lift = Math.max(0, Math.cos(p.run + s)) * 0.7;
+          const kx = Math.sin(a + 0.35) * 9.5, ky = hipY + Math.cos(a + 0.35) * 9.5;
+          seg(0, hipY, kx, ky, kx + Math.sin(a - 0.5 - lift) * 9.5, ky + Math.cos(a - 0.5 - lift) * 9.5);
+        }
+      } else {
+        const w = p.wide ? 9 : 3.5;
+        seg(hx, hipY, -w * 0.4 - 2 + c * 5, hipY / 2 + 1, -w, 0);
+        seg(hx, hipY, w * 0.4 + 2 + c * 5, hipY / 2 + 1, w, 0);
+      }
+      // tronc et tête
+      seg(hx, hipY, hx + 2, shY);
+      g.beginPath(); g.arc(hx + 3, shY - 8.5, 5.6, 0, TAU); g.fill();
+      // bras
+      const sx = hx + 2, sy = shY + 2;
+      if (p.arms === 'balance') {
+        const w = Math.sin(clock * 9) * 0.12, l = (p.lean || 0) * face;
+        for (const s of [-1, 1]) { const a = -0.35 + w * s - s * l * 1.1; seg(sx, sy, sx + s * Math.cos(a) * 8, sy + Math.sin(a) * 8 + 2, sx + s * Math.cos(a) * 15, sy + Math.sin(a * 1.6) * 15); }
+      } else if (p.arms === 'up') {
+        seg(sx, sy, sx - 8, sy - 10); seg(sx, sy, sx + 9, sy - 9);
+      } else if (p.arms === 'carry') {
+        seg(sx, sy, sx + 3, sy + 8, sx + 1, sy + 13);
+        const a = p.run != null ? Math.sin(p.run) * 0.8 : 0.2;
+        seg(sx, sy, sx - Math.sin(a) * 7, sy + 8, sx - Math.sin(a) * 12 + 2, sy + 13);
+      } else {
+        const a = p.run != null ? Math.sin(p.run) * 0.9 : 0.15;
+        seg(sx, sy, sx + Math.sin(a) * 7, sy + 8, sx + Math.sin(a) * 11 + 3, sy + 12);
+        seg(sx, sy, sx - Math.sin(a) * 7, sy + 8, sx - Math.sin(a) * 11 + 3, sy + 12);
+      }
+      g.restore();
+      if (p.arms === 'carry') drawBoard(x + face * 2, y - 19 + (p.crouch || 0) * 7, face * -0.22, 0.95);
+    }
+
+    // Serviette et bonhomme allongé : vus du dessus, dans l'axe du rivage
+    function drawTowel(lying) {
+      const c = ecran(TU, 0);
+      g.save(); g.translate(c.x, c.y); g.rotate(sh.ang);
+      g.fillStyle = paper; g.strokeStyle = line; g.lineWidth = 1.4;
+      g.beginPath(); g.rect(-33, -17, 66, 34); g.fill();
+      g.fillStyle = o.rayures;
+      for (let i = 0; i < 5; i++) g.fillRect(-33 + 5 + i * 13, -17, 6, 34);
+      g.strokeRect(-33, -17, 66, 34);
+      for (let i = 0; i < 9; i++) { seg(-33, -15 + i * 3.75, -37, -15 + i * 3.75); seg(33, -15 + i * 3.75, 37, -15 + i * 3.75); }   // franges
+      if (lying) {
+        const b = Math.sin(clock * 1.6) * 0.5;   // il respire
+        g.strokeStyle = g.fillStyle = line === ink ? ink : '#0b1426'; g.lineWidth = 3.2; g.lineCap = 'round'; g.lineJoin = 'round';
+        seg(-15, 0, 6, 0);                                               // tronc
+        seg(6, 0, 17, -4, 28, -3.5); seg(6, 0, 17, 4, 28, 3.5);          // jambes vers l'océan
+        seg(-14, 0, -19, -8 - b, -27, -4); seg(-14, 0, -19, 8 + b, -27, 4);   // mains sous la tête
+        g.beginPath(); g.arc(-22.5, 0, 5.6, 0, TAU); g.fill();
+      }
+      g.restore();
+    }
+
+    function label(txt, x, y, size, font) {
+      g.font = `${size}px ${font || 'Anton, Impact, sans-serif'}`;
+      g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+      g.lineWidth = 4; g.strokeStyle = paper; g.lineJoin = 'round'; g.strokeText(txt, x, y);
+      g.fillStyle = line === ink ? ink : '#0b1426'; g.fillText(txt, x, y);
+    }
+    const fmt = s => s.toFixed(1).replace('.', ',') + ' s';
+    const MONO = '"JetBrains Mono", ui-monospace, monospace';
+
+    function draw() {
+      const eau = sh.s - sh.d;
+      const lying = st === 'lie' || st === 'rest' || (st === 'up' && t < 0.25) || (st === 'down' && t > 0.65);
+      drawTowel(lying);
+
+      // sillage et embruns
+      g.lineCap = 'round'; g.strokeStyle = paper;
+      for (let i = 1; i < trail.length; i++) {
+        const a = ecran(trail[i - 1].du, trail[i - 1].dv), b = ecran(trail[i].du, trail[i].dv);
+        g.globalAlpha = trail[i].life * 0.85; g.lineWidth = 1.5 + (1 - trail[i].life) * 9;
+        g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      }
+      g.globalAlpha = 1;
+
+      const m = ecran(man.du, man.dv);
+      if (!board.held && st !== 'ride') {
+        const b = ecran(board.du, board.dv);
+        const rot = st === 'fall' ? board.rot : (st === 'throw' || st === 'jump') ? Math.atan2(sh.y, sh.x) : sh.ang + 0.1;
+        drawBoard(b.x, b.y - (st === 'fall' ? Math.sin(Math.min(1, t / 0.6) * Math.PI) * 26 : 0), rot);
+      }
+
+      if (st === 'up' && t >= 0.25) drawMan(m.x, m.y, { crouch: 1 - smooth((t - 0.25) / 0.35), arms: 'run' });
+      else if (st === 'grab') drawMan(m.x, m.y, { crouch: Math.sin(smooth(t / 0.35) * Math.PI) * 0.4 + (t > 0.25 ? 0.5 : 0), arms: 'run' });
+      else if (st === 'run') drawMan(m.x, m.y, { run: t * 17, lean: face * 0.18, arms: 'carry' });
+      else if (st === 'throw') drawMan(m.x, m.y, { run: t * 19, lean: face * 0.25, arms: 'up' });
+      else if (st === 'jump') drawMan(m.x, m.y - Math.sin(clamp(t / 0.36, 0, 1) * Math.PI) * 24, { crouch: 0.5, wide: true, arms: 'up' });
+      else if (st === 'ride') {
+        const bob = Math.sin(clock * 5) * 1.5;
+        drawBoard(m.x, m.y + bob, board.rot * 0.35 + theta * 0.25);
+        drawMan(m.x, m.y - 3 + bob, { lean: theta * 0.75, crouch: 0.45 + 0.1 * Math.sin(clock * 3), wide: true, arms: 'balance' });
+      } else if (st === 'fall') {
+        if (t < 0.45) {
+          const k = t / 0.45;
+          drawMan(m.x + fallDir * k * 22, m.y - Math.sin(k * Math.PI) * 20 + k * 6, { lean: fallDir * (0.8 + k * 2.4), crouch: 0.3, wide: true, arms: 'up' });
+        } else if (t > 0.9) {   // la tête qui ressort
+          g.fillStyle = ink; g.beginPath(); g.arc(m.x + fallDir * 22, m.y - 2 + Math.sin(clock * 6) * 1.5, 5.6, 0, TAU); g.fill();
+        }
+      } else if (st === 'back') {
+        const deep = clamp((man.du - eau) / 40, 0, 1) * 15;   // dans l'eau, on ne voit que le haut
+        g.save(); g.beginPath(); g.rect(m.x - 60, m.y - 80, 120, 80 + (deep ? 0 : 6)); g.clip();
+        drawMan(m.x, m.y + deep, { run: t * (deep ? 8 : 12), arms: 'carry' });
+        g.restore();
+      } else if (st === 'down' && t <= 0.65) drawMan(m.x, m.y, { crouch: smooth((t - 0.3) / 0.35), arms: 'run' });
+
+      g.fillStyle = paper; g.strokeStyle = line; g.lineWidth = 0.8;
+      for (const p of parts) {
+        const q = ecran(p.du, p.dv);
+        g.globalAlpha = clamp(p.life * 1.5, 0, 1);
+        g.beginPath(); g.arc(q.x, q.y - p.z, p.r, 0, TAU); g.fill(); g.stroke();
+      }
+      g.globalAlpha = 1;
+
+      // ---- Affichage arcade ----
+      if (st === 'ride') {
+        const y = m.y - 62;
+        label(fmt(rideT), m.x, y, 20);
+        // jauge d'équilibre : le point doit rester au milieu
+        const w = 26;
+        g.lineCap = 'round'; g.strokeStyle = paper; g.lineWidth = 7; seg(m.x - w, y + 10, m.x + w, y + 10);
+        g.strokeStyle = line === ink ? ink : '#0b1426'; g.lineWidth = 2; seg(m.x - w, y + 10, m.x + w, y + 10); seg(m.x, y + 6, m.x, y + 14);
+        g.fillStyle = Math.abs(theta) > 0.65 ? o.rayures : o.planche;
+        g.beginPath(); g.arc(m.x + clamp(theta, -1, 1) * w, y + 10, 5, 0, TAU); g.fill(); g.lineWidth = 1.5; g.stroke();
+        if (rideT < 4 && rides <= 2) {
+          const tactile = matchMedia('(pointer: coarse)').matches;
+          label(hasTilt ? 'penche le téléphone pour tenir' : tactile ? 'doigt à gauche / à droite pour tenir' : '← → pour tenir en équilibre', clamp(m.x, 135, vw - 135), y - 28, 11, MONO);
+        }
+      } else if (st === 'fall' || (st === 'back' && t < 1.6)) {
+        const k = st === 'fall' ? smooth(t / 0.25) : 1 - smooth((t - 1.1) / 0.5);
+        g.globalAlpha = k;
+        const x = clamp(m.x, 90, vw - 90), y = m.y - 58 - (st === 'fall' ? k * 8 : 8);
+        label('PLOUF !', x, y, 26);
+        label(fmt(lastScore) + (newRecord ? ' · record !' : record > lastScore ? ' · record ' + fmt(record) : ''), x, y + 17, 11, MONO);
+        g.globalAlpha = 1;
+      }
+    }
+
+    function update(now) {
+      if (now == null) now = performance.now();
+      const dt = clamp((now - last) / 1000, 0.001, 0.05);
+      last = now; clock += dt;
+      sh = o.shore && o.shore();
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, cv.width, cv.height);
+      if (!sh) return;
+      const diag = Math.hypot(vw, vh) / 2;
+      if (sh.d + TU - 80 > diag) {                 // la plage est hors champ : il retourne à sa sieste
+        if (st !== 'lie') { set('lie'); parts.length = trail.length = 0; }
+        G = null; return;
+      }
+      const L = halfShore();
+      if (G == null) { G = sh.v; pousse = 0; neuf = true; }     // la serviette apparaît face au visiteur
+      else if ((st === 'lie' || st === 'rest') && Math.abs(G - sh.v) > L + 260) G = sh.v + Math.sign(G - sh.v) * -(L + 110);   // on a longé la plage : on le retrouve plus loin
+      // La serviette ne se pose pas sur un bloc ou une photo : elle cherche du sable nu le long de la plage
+      // (tout de suite quand elle apparaît hors champ, en glissant doucement si un objet arrive sur elle pendant la sieste).
+      if (o.libre && (st === 'lie' || st === 'rest')) {
+        const occupe = dv => { const c = ecran(TU, dv + BV / 2); return !o.libre(c.x, c.y, 62); };
+        let k = 0;
+        if (occupe(0)) for (let i = 1; i < 14 && !k; i++) k = !occupe(i * 50) ? i : !occupe(-i * 50) ? -i : 0;
+        if (k && neuf) G += k * 50;
+        else if (k) G += Math.sign(pousse || k) * 70 * dt, pousse = pousse || k;
+        else pousse = 0;
+      }
+      neuf = false;
+      step(dt);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    return {
+      update,
+      restyle: readColors,
+      get state() { return st; },
+      /** Pour les tests : force la commande d'équilibre (-1..1, 'auto' = pilote automatique, null = rendre la main). */
+      debug(v) {
+        if (v && 'tilt' in v) { auto = v.tilt === 'auto'; forced = auto ? null : v.tilt; }
+        return { st, t, theta, rideT, record, G };
+      },
+      destroy() {
+        removeEventListener('resize', resize); removeEventListener('deviceorientation', onTilt);
+        removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKey, true);
+        host.removeEventListener('pointerdown', onDown); host.removeEventListener('pointermove', onMove);
+        removeEventListener('pointerup', onUp); removeEventListener('pointercancel', onUp);
+        cv.remove();
+      },
+    };
+  }
+
+  window.Surfeur = { init };
+})();
