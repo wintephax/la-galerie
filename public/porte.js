@@ -59,7 +59,13 @@
   const aide = salle.querySelector('.salle-aide');
   const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+  // Date du back-office (2026-08-14) écrite comme à la main : « août 2026 ». Un texte libre reste tel quel.
+  const dateCarte = d => /^\d{4}-\d{2}(-\d{2})?$/.test(d || '')
+    ? new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : (d || '');
+
   // ---- Les cartes postales ----
+  // Une carte peut porter un avis de client (onglet Galerie du back-office) : avis, auteur, etoiles (1 à 5).
+  // Il s'écrit au dos, à la place de la légende.
   let cartes = [], zTop = 1, signature = '';
   function poserCartes() {
     const source = window.GALERIE_PHOTOS || (window.CONTENU && window.CONTENU.galerie);
@@ -75,10 +81,12 @@
     table.innerHTML = liste.map((p, i) => `
       <div class="carte${p.image ? '' : ' vide'}" data-i="${i}">
         <div class="carte-face">${p.image ? `<img src="${esc(p.image)}" alt="${esc(p.legende)}" draggable="false">` : `<span>PHOTO ${String(i + 1).padStart(2, '0')}</span>`}</div>
-        <div class="carte-dos">
+        <div class="carte-dos${p.avis ? ' a-avis' : ''}">
           <span class="timbre">La Galerie<br>Montalivet</span>
-          <p class="mot">${esc(p.legende)}</p>
-          <p class="quand">${esc(p.date)}</p>
+          ${p.avis ? `<p class="mot avis${p.avis.length > 140 ? ' long' : ''}">« ${esc(p.avis)} »</p>
+          <p class="quand">${[p.auteur && '— ' + p.auteur, +p.etoiles ? '★'.repeat(Math.min(5, +p.etoiles)) : '', dateCarte(p.date)].filter(Boolean).map(esc).join(' · ')}</p>`
+          : `<p class="mot">${esc(p.legende)}</p>
+          <p class="quand">${esc(dateCarte(p.date))}</p>`}
           <span class="lignes"></span>
         </div>
       </div>`).join('');
@@ -300,7 +308,8 @@
     if (e.key === 'Escape') { pousse ? history.back() : sortir(); }
   }, true);
 
-  if (location.hash === '#interieur') ouvrirDirect();
+  // Lien direct vers la salle : on attend la fin du chargement, pour que les photos publiées (/contenu, chargé après ce script) soient là
+  if (location.hash === '#interieur') { etat = 'dedans'; addEventListener('DOMContentLoaded', ouvrirDirect); }
 
   window.Porte = {
     get busy() { return etat !== 'dehors'; },

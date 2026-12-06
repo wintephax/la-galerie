@@ -400,8 +400,8 @@ V.infos = () => {
 const ROT = [-4, 3, -2, 5, -5, 2];
 V.galerie = () => `<h1>Galerie photo</h1><p class="lead">Derrière la porte du site, ces photos sont des cartes postales que l’on peut attraper et déplacer partout à l’écran.</p>
   <label class="upload">${ic('gal')}Importer des photos<span>Une ou plusieurs à la fois, depuis le téléphone</span><input type="file" accept="image/*" multiple id="newphotos"></label>
-  ${S.galerie.length ? `<div class="cards">${S.galerie.map((g, k) => `<button class="pc ${g.actif ? '' : 'off'}" style="--r:${ROT[k % ROT.length]}deg" data-gal="${esc(g.id)}"><img src="${esc(g.image)}" alt=""><span>${esc(g.legende || 'Sans légende')}</span></button>`).join('')}</div>
-  <p class="small muted">${S.galerie.filter(g => g.actif).length} cartes postales sur le site. Touchez-en une pour écrire une légende, la déplacer ou l’enlever.</p>` : '<p class="muted">Pas encore de photo.</p>'}`;
+  ${S.galerie.length ? `<div class="cards">${S.galerie.map((g, k) => `<button class="pc ${g.actif ? '' : 'off'}" style="--r:${ROT[k % ROT.length]}deg" data-gal="${esc(g.id)}"><img src="${esc(g.image)}" alt=""><span>${esc(g.avis ? '« ' + g.avis + ' »' : g.legende || 'Sans légende')}</span></button>`).join('')}</div>
+  <p class="small muted">${S.galerie.filter(g => g.actif).length} cartes postales sur le site. Touchez-en une pour écrire une légende ou coller l’avis d’un client, la déplacer ou l’enlever.</p>` : '<p class="muted">Pas encore de photo.</p>'}`;
 
 V.boutique = () => `<h1>La boutique</h1><p class="lead">Les antiquités d’à côté, en vitrine sur le site.</p>
   <div class="card"><h2>Comment ça marcherait</h2><ol class="how">
@@ -515,6 +515,12 @@ function editGal(id) {
   sheet('Carte postale', `<img src="${esc(g.image)}" alt="" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px;background:var(--map);margin-bottom:14px">
     ${field('Légende (facultatif, écrite sur la carte)', 'legende', g.legende, 'text', 'placeholder="Ex. La terrasse en août"')}
     ${field('Date (facultatif, écrite au dos de la carte)', 'date', g.date || '', 'date')}
+    <div class="card" style="background:var(--map);box-shadow:none"><h2 style="margin-bottom:4px">Avis d’un client (facultatif)</h2>
+      <p class="small muted" style="margin:0 0 10px">Copiez un avis Google que vous aimez : il s’écrit au dos de la carte, à la place de la légende.</p>
+      <label class="f"><span>Commentaire</span><textarea data-f="avis" placeholder="Ex. Le meilleur burger vegan de la côte !">${esc(g.avis || '')}</textarea></label>
+      <div class="two">${field('Prénom', 'auteur', g.auteur || '', 'text', 'placeholder="Ex. Julie"')}
+      <label class="f"><span>Étoiles</span><select data-f="etoiles">${['', 5, 4, 3, 2, 1].map(n => `<option value="${n}" ${String(g.etoiles || '') === String(n) ? 'selected' : ''}>${n ? '★'.repeat(n) : '—'}</option>`).join('')}</select></label></div>
+    </div>
     <label class="sw"><span class="lb"><b>Visible sur le site</b></span><input type="checkbox" data-f="actif" ${g.actif ? 'checked' : ''}></label>
     <div class="acts"><button class="btn ghost" data-mv="-1">Plus tôt</button><button class="btn ghost" data-mv="1">Plus tard</button></div>
     <p class="small muted" style="margin:6px 0 0">L’ordre décide quelles cartes sont sur le dessus de la pile.</p>
