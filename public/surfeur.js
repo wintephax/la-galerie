@@ -57,12 +57,13 @@
     addEventListener('resize', resize);
     resize();
 
-    let ink, paper, line;
+    let ink, paper, line, dark;
     function readColors() {
       const css = getComputedStyle(host), v = n => css.getPropertyValue(n).trim();
       ink = v('--fx-mark') || v('--ink') || '#16202e';      // le trait du bonhomme (clair la nuit)
       line = v('--fx-line') || v('--ink') || '#16202e';     // contours des objets
       paper = v('--sea-foam') || v('--paper') || '#fbf7ef';
+      dark = line === ink ? ink : '#0b1426';               // encre toujours foncée (ombres, texte, bonhomme sur la serviette)
     }
     readColors();
 
@@ -114,7 +115,8 @@
     let theta = 0, omega = 0, rideT = 0, ph1 = 0, ph2 = 0, dv0 = 0, du0 = 0, jump = null, lastScore = 0, fallDir = 1;
     let record = 0, newRecord = false, rides = 0;
     try { record = parseFloat(localStorage.getItem(o.cle)) || 0; } catch (_) {}
-    const parts = [], trail = [];
+    const parts = [], trail = [], rings = [], prints = [], stars = [];
+    let pas = 0, vRide = { u: 0, v: 1 };
 
     const set = s => { st = s; t = 0; };
     const aLEcran = marge => { if (!sh || G == null) return false; const m = ecran(man.du, man.dv); return m.x > -marge && m.x < vw + marge && m.y > -marge && m.y < vh + marge; };
@@ -128,6 +130,20 @@
         const a = Math.random() * TAU, s = (20 + Math.random() * 60) * force;
         parts.push({ du, dv, vu: Math.cos(a) * s, vv: Math.sin(a) * s, z: 0, vz: (60 + Math.random() * 110) * force, r: 1.5 + Math.random() * 2.5, life: 1 });
       }
+    }
+
+    const ring = (du, dv, max, life) => rings.push({ du, dv, max, life: 1, k: 1 / (life || 0.8) });
+    // gerbe dirigée : part vers (au, av) dans le repère du rivage
+    function jet(du, dv, au, av, n, force) {
+      for (let i = 0; i < n; i++) {
+        const e = (Math.random() - 0.5) * 0.9, c = Math.cos(e), sn = Math.sin(e), s = (50 + Math.random() * 90) * force;
+        parts.push({ du, dv, vu: (au * c - av * sn) * s, vv: (au * sn + av * c) * s, z: 2, vz: (50 + Math.random() * 120) * force, r: 1.3 + Math.random() * 2.6, life: 1 });
+      }
+    }
+    function footprint(dt, rate) {   // traces de pas dans le sable, qui s'effacent
+      pas += dt * rate;
+      if (pas < 1) return;
+      pas = 0; prints.push({ du: man.du, dv: man.dv + (prints.length % 2 ? 3.5 : -3.5), life: 1 });
     }
 
     function step(dt) {
@@ -146,18 +162,20 @@
       } else if (st === 'run') {
         man.du += Math.min(250, 110 + t * 420) * dt;
         man.dv = lerp(man.dv, 12, dt * 3);
+        if (man.du < eau - 6) footprint(dt, 7); else if (Math.random() < dt * 25) spray(man.du, man.dv, 1, 0.5);
         if (man.du > eau - 16) {                 // au bord de l'eau : il lance la planche devant lui
-          board.held = false; board.du = man.du + 18; board.dv = man.dv; board.vu = 400; set('throw');
+          board.held = false; board.du = man.du + 18; board.dv = man.dv; board.vu = 400; ring(board.du, board.dv, 16, 0.5); set('throw');
         }
       } else if (st === 'throw') {
         man.du += 250 * dt;
         if (Math.random() < dt * 30) spray(man.du, man.dv, 1, 0.5);
+        if (Math.random() < dt * 14) ring(board.du - 14, board.dv, 12, 0.45);   // la planche ricoche
         if (t > 0.26) { jump = { du: man.du, dv: man.dv }; set('jump'); }
       } else if (st === 'jump') {
         const k = smooth(t / 0.36);
         man.du = lerp(jump.du, board.du, k); man.dv = lerp(jump.dv, board.dv, k);
         if (t > 0.36) {
-          spray(board.du, board.dv, 14, 0.8);
+          spray(board.du, board.dv, 16, 0.9); ring(board.du, board.dv, 34, 0.7);
           theta = 0; omega = 0; rideT = 0; rides++; newRecord = false;
           ph1 = Math.random() * TAU; ph2 = Math.random() * TAU;
           dv0 = board.dv; du0 = board.du; neutre = gamma || 0; touche = 0; trail.length = 0;
@@ -172,21 +190,26 @@
         const a = ecran(man.du, man.dv), b = ecran(du, dv);
         if (Math.abs(b.x - a.x) > 0.4) face = Math.sign(b.x - a.x);
         board.rot = Math.atan2(b.y - a.y, b.x - a.x);
+        { const eu = (du - man.du) / dt, ev = (dv - man.dv) / dt, n = Math.hypot(eu, ev) || 1; vRide = { u: eu / n, v: ev / n, s: n }; }
         man.du = board.du = du; man.dv = board.dv = dv;
         // équilibre : un pendule à l'envers, bousculé par les vagues, rattrapé par le joueur
         const D = o.difficulte;
         const kick = Math.min(1, rideT / 2.5) * (0.45 + 0.08 * rideT) * D * (Math.sin(rideT * 1.7 + ph1) + 0.7 * Math.sin(rideT * 3.1 + ph2));
         const acc = Math.min(13, 2.2 + 0.25 * rideT) * D * theta + kick + 9 * commande() - 1.3 * omega;
         omega += acc * dt; theta += omega * dt;
-        if (Math.random() < dt * 45) spray(du, dv, 1, 0.45);
-        trail.push({ du, dv, life: 1 });
+        // gerbe derrière la planche, plus forte quand il rattrape son équilibre de justesse
+        const effort = 0.5 + Math.min(1.2, Math.abs(omega) * 0.6 + Math.abs(theta));
+        if (Math.random() < dt * 70) jet(du - vRide.u * 14, dv - vRide.v * 14, -vRide.u, -vRide.v, 1, 0.55 * effort);
+        if (Math.abs(theta) > 0.6 && Math.random() < dt * 30) jet(du, dv, vRide.v * Math.sign(theta), -vRide.u * Math.sign(theta), 1, 0.8);
+        trail.push({ du, dv, nu: -vRide.v, nv: vRide.u, life: 1 });
         if (Math.abs(theta) >= 1) {
           lastScore = rideT; fallDir = Math.sign(theta) || 1;
           if (rideT > record) { record = rideT; newRecord = rides > 1 || rideT > 3; try { localStorage.setItem(o.cle, record.toFixed(1)); } catch (_) {} }
-          board.vu = 60; set('fall');
+          board.vu = 60; if (newRecord) for (let i = 0; i < 14; i++) stars.push({ a: i / 14 * TAU, life: 1 }); set('fall');
         }
       } else if (st === 'fall') {
-        if (t - dt < 0.3 && t >= 0.3) spray(man.du, man.dv, 30, 1.3);
+        if (t - dt < 0.3 && t >= 0.3) { spray(man.du, man.dv, 46, 1.5); ring(man.du, man.dv, 30, 0.6); ring(man.du, man.dv, 58, 1); ring(man.du, man.dv, 90, 1.5); }
+        if (t > 0.9 && Math.random() < dt * 2.2) ring(man.du, man.dv, 20, 0.8);
         board.du += board.vu * dt; board.vu *= Math.pow(0.1, dt); board.rot += 5 * dt * Math.max(0, 1 - t);
         if (t > 1.5) { board.held = true; set('back'); }
       } else if (st === 'back') {
@@ -199,6 +222,8 @@
           const sx = (du * sh.x - dv * sh.y);
           if (Math.abs(sx) > dist * 0.25) face = Math.sign(sx);
           if (man.du > eau && Math.random() < dt * 14) spray(man.du, man.dv, 1, 0.35);
+          if (man.du > eau && Math.random() < dt * 3) ring(man.du, man.dv, 16, 0.7);
+          if (man.du < eau - 6) footprint(dt, 4.5);
         }
       } else if (st === 'down') {
         man.dv = lerp(BV - 9, 0, smooth(t / 0.4));
@@ -214,10 +239,17 @@
         p.du += p.vu * dt; p.dv += p.vv * dt; p.z += p.vz * dt; p.vz -= 420 * dt; p.life -= dt * 1.6;
         if (p.life <= 0 || p.z < 0) parts.splice(i, 1);
       }
+      for (let i = rings.length - 1; i >= 0; i--) { rings[i].life -= dt * rings[i].k; if (rings[i].life <= 0) rings.splice(i, 1); }
+      for (let i = prints.length - 1; i >= 0; i--) { prints[i].life -= dt / 7; if (prints[i].life <= 0 || prints[i].du > eau) prints.splice(i, 1); }
+      for (let i = stars.length - 1; i >= 0; i--) { stars[i].life -= dt * 0.9; if (stars[i].life <= 0) stars.splice(i, 1); }
       for (let i = trail.length - 1; i >= 0; i--) { trail[i].life -= dt * 0.9; if (trail[i].life <= 0) trail.splice(i, 1); }
     }
 
     // ---- Dessin ----
+    function shadow(x, y, rx, a) {   // ombre posée au sol
+      g.fillStyle = dark; g.globalAlpha = a == null ? 0.16 : a;
+      g.beginPath(); g.ellipse(x, y, rx, rx * 0.32, 0, 0, TAU); g.fill(); g.globalAlpha = 1;
+    }
     function drawBoard(x, y, rot, k) {
       g.save(); g.translate(x, y); g.rotate(rot); g.scale(k || 1, k || 1);
       g.beginPath(); g.ellipse(0, 0, 21, 6.5, 0, 0, TAU);
@@ -280,7 +312,7 @@
       for (let i = 0; i < 9; i++) { seg(-33, -15 + i * 3.75, -37, -15 + i * 3.75); seg(33, -15 + i * 3.75, 37, -15 + i * 3.75); }   // franges
       if (lying) {
         const b = Math.sin(clock * 1.6) * 0.5;   // il respire
-        g.strokeStyle = g.fillStyle = line === ink ? ink : '#0b1426'; g.lineWidth = 3.2; g.lineCap = 'round'; g.lineJoin = 'round';
+        g.strokeStyle = g.fillStyle = dark; g.lineWidth = 3.2; g.lineCap = 'round'; g.lineJoin = 'round';
         seg(-15, 0, 6, 0);                                               // tronc
         seg(6, 0, 17, -4, 28, -3.5); seg(6, 0, 17, 4, 28, 3.5);          // jambes vers l'océan
         seg(-14, 0, -19, -8 - b, -27, -4); seg(-14, 0, -19, 8 + b, -27, 4);   // mains sous la tête
@@ -293,7 +325,7 @@
       g.font = `${size}px ${font || 'Anton, Impact, sans-serif'}`;
       g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       g.lineWidth = 4; g.strokeStyle = paper; g.lineJoin = 'round'; g.strokeText(txt, x, y);
-      g.fillStyle = line === ink ? ink : '#0b1426'; g.fillText(txt, x, y);
+      g.fillStyle = dark; g.fillText(txt, x, y);
     }
     const fmt = s => s.toFixed(1).replace('.', ',') + ' s';
     const MONO = '"JetBrains Mono", ui-monospace, monospace';
@@ -303,11 +335,26 @@
       const lying = st === 'lie' || st === 'rest' || (st === 'up' && t < 0.25) || (st === 'down' && t > 0.65);
       drawTowel(lying);
 
-      // sillage et embruns
+      // traces de pas dans le sable
+      g.fillStyle = dark;
+      for (const f of prints) {
+        const q = ecran(f.du, f.dv);
+        g.globalAlpha = 0.16 * Math.min(1, f.life * 3);
+        g.beginPath(); g.ellipse(q.x, q.y, 3.6, 2, sh.ang, 0, TAU); g.fill();
+      }
+      // ronds dans l'eau
+      g.strokeStyle = paper;
+      for (const r of rings) {
+        const q = ecran(r.du, r.dv), k = 1 - r.life;
+        g.globalAlpha = r.life * 0.9; g.lineWidth = 1 + r.life * 2.5;
+        g.beginPath(); g.ellipse(q.x, q.y, 4 + r.max * k, (4 + r.max * k) * 0.55, 0, 0, TAU); g.stroke();
+      }
+      // sillage : deux traits d'écume qui s'ouvrent en V derrière la planche
       g.lineCap = 'round'; g.strokeStyle = paper;
-      for (let i = 1; i < trail.length; i++) {
-        const a = ecran(trail[i - 1].du, trail[i - 1].dv), b = ecran(trail[i].du, trail[i].dv);
-        g.globalAlpha = trail[i].life * 0.85; g.lineWidth = 1.5 + (1 - trail[i].life) * 9;
+      for (const side of [-1, 1]) for (let i = 1; i < trail.length; i++) {
+        const o1 = trail[i - 1], o2 = trail[i], w1 = (1 - o1.life) * 16 * side, w2 = (1 - o2.life) * 16 * side;
+        const a = ecran(o1.du + o1.nu * w1, o1.dv + o1.nv * w1), b = ecran(o2.du + o2.nu * w2, o2.dv + o2.nv * w2);
+        g.globalAlpha = o2.life * o2.life * 0.9; g.lineWidth = 1.2 + o2.life * 2.6;
         g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
       }
       g.globalAlpha = 1;
@@ -319,13 +366,17 @@
         drawBoard(b.x, b.y - (st === 'fall' ? Math.sin(Math.min(1, t / 0.6) * Math.PI) * 26 : 0), rot);
       }
 
+      const auSol = st === 'grab' || st === 'run' || st === 'throw' || st === 'down' || (st === 'up' && t >= 0.25) || (st === 'back' && man.du < eau);
+      if (auSol) shadow(m.x, m.y + 1, 11);
+      if (st === 'jump') shadow(m.x, m.y + 1, 11 - Math.sin(clamp(t / 0.36, 0, 1) * Math.PI) * 5, 0.12);
       if (st === 'up' && t >= 0.25) drawMan(m.x, m.y, { crouch: 1 - smooth((t - 0.25) / 0.35), arms: 'run' });
       else if (st === 'grab') drawMan(m.x, m.y, { crouch: Math.sin(smooth(t / 0.35) * Math.PI) * 0.4 + (t > 0.25 ? 0.5 : 0), arms: 'run' });
       else if (st === 'run') drawMan(m.x, m.y, { run: t * 17, lean: face * 0.18, arms: 'carry' });
       else if (st === 'throw') drawMan(m.x, m.y, { run: t * 19, lean: face * 0.25, arms: 'up' });
       else if (st === 'jump') drawMan(m.x, m.y - Math.sin(clamp(t / 0.36, 0, 1) * Math.PI) * 24, { crouch: 0.5, wide: true, arms: 'up' });
       else if (st === 'ride') {
-        const bob = Math.sin(clock * 5) * 1.5;
+        const bob = Math.sin(clock * 5) * 1.5 + (Math.abs(theta) > 0.65 ? Math.sin(clock * 55) * 1.3 : 0);
+        shadow(m.x, m.y + 5, 20, 0.22);
         drawBoard(m.x, m.y + bob, board.rot * 0.35 + theta * 0.25);
         drawMan(m.x, m.y - 3 + bob, { lean: theta * 0.75, crouch: 0.45 + 0.1 * Math.sin(clock * 3), wide: true, arms: 'balance' });
       } else if (st === 'fall') {
@@ -351,13 +402,30 @@
       g.globalAlpha = 1;
 
       // ---- Affichage arcade ----
+      if (st === 'lie' || (st === 'rest' && t > 1)) {   // il dort
+        const c = ecran(TU, 0);
+        for (let i = 0; i < 3; i++) {
+          const k = ((clock * 0.45 + i / 3) % 1);
+          g.globalAlpha = Math.sin(k * Math.PI) * 0.75;
+          label('z', c.x + 22 + k * 16 + Math.sin(k * 9) * 3, c.y - 22 - k * 30, 9 + k * 9);
+        }
+        g.globalAlpha = 1;
+      }
+      for (const s of stars) {   // record battu
+        const k = 1 - s.life, x = m.x + Math.cos(s.a) * (20 + k * 70), y = m.y - 40 + Math.sin(s.a) * (20 + k * 70);
+        g.globalAlpha = s.life; g.fillStyle = o.rayures; g.strokeStyle = dark; g.lineWidth = 1;
+        g.beginPath();
+        for (let j = 0; j < 10; j++) { const r = j % 2 ? 2.4 : 6, a = j / 10 * TAU + k * 3; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+        g.closePath(); g.fill(); g.stroke();
+      }
+      g.globalAlpha = 1;
       if (st === 'ride') {
         const y = m.y - 62;
         label(fmt(rideT), m.x, y, 20);
         // jauge d'équilibre : le point doit rester au milieu
         const w = 26;
         g.lineCap = 'round'; g.strokeStyle = paper; g.lineWidth = 7; seg(m.x - w, y + 10, m.x + w, y + 10);
-        g.strokeStyle = line === ink ? ink : '#0b1426'; g.lineWidth = 2; seg(m.x - w, y + 10, m.x + w, y + 10); seg(m.x, y + 6, m.x, y + 14);
+        g.strokeStyle = dark; g.lineWidth = 2; seg(m.x - w, y + 10, m.x + w, y + 10); seg(m.x, y + 6, m.x, y + 14);
         g.fillStyle = Math.abs(theta) > 0.65 ? o.rayures : o.planche;
         g.beginPath(); g.arc(m.x + clamp(theta, -1, 1) * w, y + 10, 5, 0, TAU); g.fill(); g.lineWidth = 1.5; g.stroke();
         if (rideT < 4 && rides <= 2) {
