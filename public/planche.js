@@ -13,6 +13,8 @@
      data-img, data-milieu          les deux images
      data-nez, data-queue           où la planche est coupée, en % (donnés par l'outil)
      data-haut=".53" data-bas=".48" où le texte commence dans le nez et s'arrête dans la queue (fraction de leur hauteur)
+     data-logo-resto                logo du restaurant tout en haut (sans lui, la place reste vide)
+     data-marque, data-marque-alt   la marque posée sous le logo, au-dessus du titre de la carte
    ========================================================= */
 (function () {
   'use strict';
@@ -24,7 +26,14 @@
 
   // ---- Le texte ----
   const tel = C.reserver && C.reserver.tel;
-  el.querySelector('.planche-texte').innerHTML = `
+  // En haut de la planche : la place du logo du restaurant (data-logo-resto, vide pour l'instant),
+  // puis la marque (data-marque).
+  const logos = (d.logoResto || d.marque) ? `
+    <div class="pl-logos">
+      <div class="pl-logo-resto">${d.logoResto ? `<img src="${esc(d.logoResto)}" alt="La Galerie" draggable="false">` : ''}</div>
+      ${d.marque ? `<img class="pl-marque" src="${esc(d.marque)}" alt="${esc(d.marqueAlt || '')}" draggable="false">` : ''}
+    </div>` : '';
+  el.querySelector('.planche-texte').innerHTML = `${logos}
     <h2>${esc(C.titre)}</h2>
     <p class="pl-sous">${esc(C.sousTitre)}</p>
     ${(C.rubriques || []).map(r => `

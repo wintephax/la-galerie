@@ -75,3 +75,12 @@
   .planche .pl-plat { grid-template-columns: calc(var(--pl-w) * .39 - var(--g) / 2) 1fr; }
   .planche h3, .planche .pl-note { width: calc(var(--pl-w) * .37); }
 }
+
+/* En haut de la planche : la place du logo du restaurant, puis la marque The Healthy Food Company */
+.planche .pl-logos { display: flex; flex-direction: column; align-items: center; margin-bottom: calc(var(--pl-w) * .07); }
+.planche .pl-logo-resto { height: calc(var(--pl-w) * var(--pl-rn) * .25); width: calc(var(--pl-w) * .4); display: grid; place-items: center; }
+.planche .pl-logo-resto img { max-width: 100%; max-height: 100%; }
+.planche .pl-marque {
+  width: calc(var(--pl-w) * .62); max-width: none; height: auto;
+  filter: drop-shadow(0 1px 0 rgba(0,40,45,.35)) drop-shadow(0 0 10px rgba(0,40,45,.25));   /* comme le texte peint */
+}
