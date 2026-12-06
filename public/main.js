@@ -187,7 +187,8 @@
       vel.x *= FRICTION; vel.y *= FRICTION;
       if (Math.abs(vel.x) < .05) vel.x = 0;
       if (Math.abs(vel.y) < .05) vel.y = 0;
-      if (DRIFT && !lecture && now - lastInput > IDLE_MS) { target.x += DRIFT * .6; target.y += DRIFT; }
+      if (DRIFT && !lecture && !(surfer && surfer.present) && now - lastInput > IDLE_MS)   // pas de dérive pendant qu'on lit la carte ou qu'on regarde le surfeur
+        { target.x += DRIFT * .6; target.y += DRIFT; }
     }
     const px = cur.x, py = cur.y;
     cur.x += (target.x - cur.x) * EASE;
